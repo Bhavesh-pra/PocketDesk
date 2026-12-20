@@ -7,6 +7,8 @@ python-multipart==0.0.20
 pypdfium2==5.13.0
 pytesseract==0.3.13
 Pillow==11.2.1
+numpy==2.2.6
+onnxruntime==1.22.1
 
 # Testing
 pytest==8.4.1

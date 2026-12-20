@@ -40,7 +40,7 @@ class ProcessingResult:
 MAX_PAGES = int(os.getenv("MAX_PAGES", "300"))
 
 
-def process_pdf(file_path: str, cancelled: Event | None = None) -> ProcessingResult:
+def process_pdf(file_path: str, cancelled: Event | None = None, mode: str = "eng") -> ProcessingResult:
     """
     Process a PDF file end-to-end using pypdfium2 + Tesseract.
 
@@ -90,7 +90,7 @@ def process_pdf(file_path: str, cancelled: Event | None = None) -> ProcessingRes
                         len(native_text.strip()),
                     )
                     t_ocr = time.perf_counter()
-                    ocr_text = ocr_page(page)
+                    ocr_text = ocr_page(page, mode)
                     result.ocr_time += time.perf_counter() - t_ocr
 
                     if ocr_text.strip():

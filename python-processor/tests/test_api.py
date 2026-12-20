@@ -349,3 +349,33 @@ async def test_multipart_body_limit(client, monkeypatch):
                                  files={"file": ("file.pdf", b"%PDF-" + b"x" * 70000, "application/pdf")})
     assert response.status_code == 413
     assert response.json()["success"] is False
+
+
+@pytest.mark.anyio
+async def test_mode_validation_and_routing(client, monkeypatch):
+    from app.services import pdf_processor
+    monkeypatch.setattr(pdf_processor, "is_tesseract_available", lambda: True)
+    monkeypatch.setattr(pdf_processor, "ocr_page", lambda page, mode: "recognized " + mode)
+    for mode in ["hin", "spa", "handwriting", "../bad"]:
+        response = await client.post("/process/pdf", headers=AUTH_HEADERS,
+                                     data={"ocr_mode": mode},
+                                     files={"file": ("scan.pdf", _make_image_pdf(1), "application/pdf")})
+        if mode == "../bad":
+            assert response.status_code == 400
+        else:
+            assert response.json()["text"] == "recognized " + mode
+
+
+@pytest.mark.anyio
+async def test_image_ocr_is_authenticated(client, monkeypatch):
+    import io
+    from PIL import Image
+    from app.services import ocr_service
+    monkeypatch.setattr(ocr_service, "read_image", lambda image, mode: mode)
+    stream = io.BytesIO()
+    Image.new("RGB", (24, 24)).save(stream, format="PNG")
+    files = {"file": ("photo.png", stream.getvalue(), "image/png")}
+    assert (await client.post("/process/image", files=files)).status_code == 401
+    result = await client.post("/process/image", files=files, headers=AUTH_HEADERS,
+                               data={"ocr_mode": "handwriting"})
+    assert result.json() == {"text": "handwriting"}

@@ -14,6 +14,8 @@ import shutil
 import pypdfium2 as pdfium
 
 from app.config import OCR_DPI
+from PIL import Image, ImageOps
+import numpy as np
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +48,44 @@ def is_tesseract_available() -> bool:
     return _tesseract_available
 
 
-def ocr_page(page: pdfium.PdfPage) -> str:
+def clean_scan(image):
+    """Increase contrast and correct mild tilt using horizontal projections."""
+    gray = image.convert("L")
+    preview = gray.copy()
+    preview.thumbnail((700, 700))
+    low, high = preview.getextrema()
+    if high - low < 10:
+        return gray
+    gray = ImageOps.autocontrast(gray, cutoff=(0.05, 0.5))
+    preview = ImageOps.autocontrast(preview, cutoff=(0.05, 0.5))
+    ink = preview.point(lambda value: 255 if value < 165 else 0)
+    if not 0.001 < np.asarray(ink).mean() / 255 < 0.25:
+        return gray
+
+    def sharpness(angle):
+        rotated = ink.rotate(angle, expand=True)
+        rows = np.asarray(rotated).sum(axis=1, dtype=np.float64)
+        return np.square(rows).sum()
+
+    baseline = sharpness(0)
+    angle = max(range(-8, 9), key=sharpness)
+    angle = max((angle - .5, angle, angle + .5), key=sharpness)
+    if angle and sharpness(angle) > baseline * 1.12:
+        return gray.rotate(angle, resample=Image.Resampling.BICUBIC, expand=True, fillcolor=255)
+    return gray
+
+
+def read_image(image, mode):
+    if mode == "handwriting":
+        from app.services.handwriting import recognize
+        text = recognize(image)
+        if text.strip():
+            return text
+        mode = "eng"
+    return _pytesseract.image_to_string(clean_scan(image), lang=mode, timeout=30)
+
+
+def ocr_page(page: pdfium.PdfPage, mode: str = "eng") -> str:
     """
     Render a single PDF page to a bitmap via PDFium and run Tesseract OCR.
 
@@ -73,10 +112,11 @@ def ocr_page(page: pdfium.PdfPage) -> str:
     try:
         # Render at configured DPI.
         # PDFium scale factor: scale = target_dpi / 72
-        scale = OCR_DPI / 72.0
+        scale = (150 if mode == "handwriting" else OCR_DPI) / 72.0
         width, height = page.get_size()
         if width * height * scale ** 2 > 25_000_000:
             raise ValueError("Page exceeds OCR pixel limit")
+        scale = min(scale, 2600 / max(width, height))
         bitmap = page.render(scale=scale, rotation=0)
 
         # Convert PDFium bitmap → PIL Image (in-memory, no disk I/O)
@@ -84,7 +124,7 @@ def ocr_page(page: pdfium.PdfPage) -> str:
 
         # Keep the backing bitmap alive while Pillow reads its pixels.
 
-        text: str = _pytesseract.image_to_string(img, lang="eng", timeout=30)
+        text: str = read_image(img, mode)
 
         # Free the PIL Image
         img.close()

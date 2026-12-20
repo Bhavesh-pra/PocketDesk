@@ -14,9 +14,9 @@ import tempfile
 import asyncio
 import threading
 import anyio
-from typing import Optional
+from typing import Literal, Optional
 
-from fastapi import Request, APIRouter, Depends, File, Header, HTTPException, UploadFile
+from fastapi import Request, APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
 
 from app.config import MAX_UPLOAD_BYTES, PYTHON_SERVICE_TOKEN
 from app.schemas.pdf import PDFErrorResponse, PDFSuccessResponse, ProcessingDiagnostics
@@ -25,6 +25,7 @@ from app.services.pdf_processor import process_pdf
 
 logger = logging.getLogger(__name__)
 
+OCRMode = Literal["eng", "hin", "mar", "guj", "spa", "fra", "deu", "handwriting"]
 router = APIRouter()
 processing_lock = asyncio.Lock()
 
@@ -102,7 +103,7 @@ def _validate_upload(file: UploadFile) -> None:
     dependencies=[Depends(verify_service_token)],
     summary="Process a PDF and extract text",
 )
-async def process_pdf_endpoint(request: Request, file: UploadFile = File(...)):
+async def process_pdf_endpoint(request: Request, file: UploadFile = File(...), ocr_mode: OCRMode = Form("eng")):
     """
     Accept a PDF via multipart upload, extract text (with page-level OCR
     as needed), and return the result as JSON.
@@ -139,7 +140,7 @@ async def process_pdf_endpoint(request: Request, file: UploadFile = File(...)):
             async with processing_lock:
                 if cancelled.is_set():
                     raise HTTPException(status_code=499, detail="Client disconnected")
-                result = await anyio.to_thread.run_sync(process_pdf, tmp_path, cancelled)
+                result = await anyio.to_thread.run_sync(process_pdf, tmp_path, cancelled, ocr_mode)
         finally:
             cancelled.set()
             watcher.cancel()
@@ -191,3 +192,27 @@ async def process_pdf_endpoint(request: Request, file: UploadFile = File(...)):
                 os.unlink(tmp_path)
             except OSError:
                 logger.warning("Failed to clean up temp file: %s", tmp_path)
+
+
+@router.post("/process/image", dependencies=[Depends(verify_service_token)])
+async def process_image_endpoint(file: UploadFile = File(...), ocr_mode: OCRMode = Form("eng")):
+    """Apply the same OCR settings to chat photos without storing another copy."""
+    from PIL import Image, ImageOps, UnidentifiedImageError
+    from app.services.ocr_service import read_image
+
+    if file.size is None or not 0 < file.size <= 10 * 1024**2:
+        raise HTTPException(status_code=413, detail="Invalid image size")
+
+    def recognize():
+        with Image.open(file.file, formats=["JPEG", "PNG", "WEBP"]) as image:
+            if image.width * image.height > 25_000_000:
+                raise ValueError("Image too large")
+            image.thumbnail((2600, 2600))
+            return read_image(ImageOps.exif_transpose(image), ocr_mode)
+
+    try:
+        async with processing_lock:
+            text = await anyio.to_thread.run_sync(recognize)
+        return {"text": text}
+    except (UnidentifiedImageError, ValueError, Image.DecompressionBombError) as exc:
+        raise HTTPException(status_code=400, detail="Invalid or oversized image") from exc
