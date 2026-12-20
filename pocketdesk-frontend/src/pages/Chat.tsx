@@ -5,6 +5,7 @@ import remarkGfm from "remark-gfm";
 import { RefreshCw } from "lucide-react";
 import { AuthContext } from "../context/auth";
 import { waitForJob, uploadError } from "../services/jobs";
+import OcrMode from "../components/OcrMode";
 import API, { API_BASE_URL, getAccessToken, renewToken } from "../services/api";
 
 interface Message {
@@ -29,6 +30,7 @@ function ChatSession() {
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [noteFile, setNoteFile] = useState<File | null>(null);
+  const [ocrMode, setOcrMode] = useState("eng");
   const [showAttachMenu, setShowAttachMenu] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [uploadStatus, setUploadStatus] = useState<string | null>(null);
@@ -120,6 +122,7 @@ function ChatSession() {
       setUploadStatus("Processing " + file.name + "…");
       const form = new FormData();
       form.append(type, file);
+      if (type === "pdf") form.append("ocrMode", ocrMode);
       form.append("sessionId", sessionId || "");
       const { data } = await API.post(type === "pdf" ? "/chat/pdf" : "/notes/upload", form, { signal: controller.signal });
       await waitForJob(data.jobId, controller.signal);
@@ -158,6 +161,7 @@ function ChatSession() {
       if (image) {
         const formData = new FormData();
         formData.append("image", image);
+        formData.append("ocrMode", ocrMode);
         formData.append("question", question);
         formData.append("sessionId", sessionId || "");
         const res = await API.post("/chat/image", formData, { signal: controller.signal });
@@ -391,7 +395,8 @@ function ChatSession() {
           )}
 
           {showAttachMenu && (
-            <div className="absolute bottom-12 left-0 bg-neutral-800 border border-neutral-700 rounded-xl shadow-xl w-44 overflow-hidden z-50">
+            <div className="absolute bottom-12 left-0 bg-neutral-800 border border-neutral-700 rounded-xl shadow-xl w-56 overflow-hidden z-50">
+              <div className="p-3 border-b border-neutral-700"><OcrMode value={ocrMode} onChange={setOcrMode} /></div>
               {[
                 { id: "imageInput", emoji: "🖼", label: "Upload Image" },
                 { id: "pdfInput", emoji: "📄", label: "Upload PDF" },

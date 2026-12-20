@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { uploadError } from "../services/jobs";
+import OcrMode from "./OcrMode";
 import API from "../services/api";
 
 interface Props {
@@ -7,6 +8,7 @@ interface Props {
 }
 
 export default function PdfUpload({ onUploadSuccess }: Props) {
+  const [ocrMode, setOcrMode] = useState("eng");
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
@@ -18,6 +20,7 @@ export default function PdfUpload({ onUploadSuccess }: Props) {
       setMessage(null);
       const formData = new FormData();
       formData.append("pdf", file);
+      formData.append("ocrMode", ocrMode);
       const response = await API.post("/pdf/upload", formData);
       const status = response.data?.pdf?.processingStatus;
       setMessage({
@@ -63,6 +66,7 @@ export default function PdfUpload({ onUploadSuccess }: Props) {
         />
       </label>
 
+      <OcrMode value={ocrMode} onChange={setOcrMode} />
       {file && (
         <div className="flex items-center gap-3">
           <button
