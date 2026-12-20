@@ -22,47 +22,46 @@ router.get("/", authMiddleware, async (req, res) => {
     }
 
     const query = q.trim();
+    if (query.length > 128 || query.includes("\0"))
+      return res.status(400).json({ error: "Invalid search" });
     const userId = req.userId;
 
+    if (req.query.mode === "semantic") {
+      const matches = await require("../services/searchService").semanticSearch(query, userId, 10);
+      const paths = { pdf: "/pdfs", video: "/videos", image: "/images", note: "/chat" };
+      return res.json({ results: matches.map(m => ({
+        id: m.sourceId, title: m.sourceName, type: m.sourceType,
+        subtitle: m.text.slice(0, 240), path: paths[m.sourceType] || "/",
+        chunkIndex: m.chunkIndex, score: m.score,
+      })) });
+    }
+
     // Build a case-insensitive regex for text matching
-    const regex = new RegExp(query, "i");
+    const regex = require("../services/literalSearch")(query);
 
     // Run all searches in parallel
-    const [pdfs, images, videos, todos, conversations, albums] =
-      await Promise.all([
-        Pdf.find({ userId, fileName: regex })
-          .select("fileName uploadedAt size")
-          .limit(10)
-          .lean(),
+    const [pdfs, images, videos, todos, conversations, albums] = await Promise.all([
+      Pdf.find({ userId, fileName: regex }).select("fileName uploadedAt size").limit(10).lean(),
 
-        Image.find({ userId, fileName: regex })
-          .select("fileName albumId createdAt")
-          .limit(10)
-          .lean(),
+      Image.find({ userId, fileName: regex }).select("fileName albumId createdAt").limit(10).lean(),
 
-        Video.find({ userId, fileName: regex })
-          .select("fileName createdAt")
-          .limit(10)
-          .lean(),
+      Video.find({ userId, fileName: regex }).select("fileName createdAt").limit(10).lean(),
 
-        Todo.find({ userId, text: regex })
-          .select("text completed scheduledTime priority")
-          .limit(10)
-          .lean(),
+      Todo.find({ userId, text: regex })
+        .select("text completed scheduledTime priority")
+        .limit(10)
+        .lean(),
 
-        Conversation.find({
-          userId,
-          "messages.content": regex,
-        })
-          .select("sessionId messages createdAt")
-          .limit(10)
-          .lean(),
+      Conversation.find({
+        userId,
+        "messages.content": regex,
+      })
+        .select("sessionId messages createdAt")
+        .limit(10)
+        .lean(),
 
-        Album.find({ userId, name: regex })
-          .select("name createdAt")
-          .limit(10)
-          .lean(),
-      ]);
+      Album.find({ userId, name: regex }).select("name createdAt").limit(10).lean(),
+    ]);
 
     // Normalise into a unified shape
     const results = [];
@@ -125,9 +124,7 @@ router.get("/", authMiddleware, async (req, res) => {
     for (const conv of conversations) {
       // Find the first message matching the query for a snippet
       const matchMsg = conv.messages?.find((m) => regex.test(m.content));
-      const snippet = matchMsg
-        ? matchMsg.content.substring(0, 80)
-        : "Chat conversation";
+      const snippet = matchMsg ? matchMsg.content.substring(0, 80) : "Chat conversation";
 
       results.push({
         type: "chat",
@@ -144,7 +141,9 @@ router.get("/", authMiddleware, async (req, res) => {
 
     res.json({ results: results.slice(0, 25) });
   } catch (err) {
-    console.error("Search error:", err);
+    console.error(
+      JSON.stringify({ event: "request.failed", requestId: req.requestId, type: err?.name })
+    );
     res.status(500).json({ error: "Search failed" });
   }
 });

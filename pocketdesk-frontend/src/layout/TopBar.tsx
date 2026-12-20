@@ -1,5 +1,5 @@
 import React, { useContext, useState, useRef, useEffect, useCallback } from "react";
-import { AuthContext } from "../context/AuthContext";
+import { AuthContext } from "../context/auth";
 import { useNavigate } from "react-router-dom";
 import API from "../services/api";
 
@@ -77,23 +77,10 @@ export default function TopBar({ onToggleMobile }: { onToggleMobile?: () => void
   const inputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  if (!context) return null;
-
-  const { logout, email } = context;
-
-  // First letter of email for avatar, uppercase
-  const avatarLetter = email ? email[0].toUpperCase() : "?";
-  // Full email display — truncate only if very long
-  const displayEmail = email ?? "User";
-
-  const handleLogout = async () => {
-    await API.post("/auth/logout");
-    logout();
-    navigate("/");
-  };
-
+  const searchVersion = useRef(0);
   // Debounced search
-  const doSearch = useCallback(async (q: string) => {
+  const doSearch = useCallback(async (q: string, semantic = false) => {
+    const version = ++searchVersion.current;
     if (!q.trim()) {
       setSearchResults([]);
       setSearching(false);
@@ -101,16 +88,18 @@ export default function TopBar({ onToggleMobile }: { onToggleMobile?: () => void
     }
     setSearching(true);
     try {
-      const res = await API.get("/search", { params: { q: q.trim() } });
+      const res = await API.get("/search", { params: { q: q.trim(), mode: semantic ? "semantic" : undefined } });
+      if (version !== searchVersion.current) return;
       setSearchResults(res.data.results || []);
     } catch {
-      setSearchResults([]);
+      if (version === searchVersion.current) setSearchResults([]);
     } finally {
-      setSearching(false);
+      if (version === searchVersion.current) setSearching(false);
     }
   }, []);
 
   const handleSearchChange = (val: string) => {
+    searchVersion.current++;
     setSearchQuery(val);
     setSearchOpen(true);
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -151,6 +140,20 @@ export default function TopBar({ onToggleMobile }: { onToggleMobile?: () => void
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
   }, []);
+
+  if (!context) return null;
+
+  const { logout, email } = context;
+
+  // First letter of email for avatar, uppercase
+  const avatarLetter = email ? email[0].toUpperCase() : "?";
+  // Full email display — truncate only if very long
+  const displayEmail = email ?? "User";
+
+  const handleLogout = async () => {
+    await logout();
+    navigate("/");
+  };
 
   return (
     <div className="h-14 bg-neutral-900 border-b border-neutral-700/60 flex items-center justify-between px-6 shrink-0">
@@ -197,7 +200,15 @@ export default function TopBar({ onToggleMobile }: { onToggleMobile?: () => void
             ref={inputRef}
             id="global-search-input"
             type="text"
-            placeholder="Search everything…"
+            placeholder="Search names or press Enter for meaning"
+            maxLength={128}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                clearTimeout(debounceRef.current);
+                setSearchOpen(true);
+                void doSearch(searchQuery, true);
+              }
+            }}
             value={searchQuery}
             onChange={(e) => handleSearchChange(e.target.value)}
             onFocus={() => { if (searchQuery) setSearchOpen(true); }}

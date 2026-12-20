@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import logging
 import time
+import os
+from threading import Event
 from dataclasses import dataclass, field
 from typing import List
 
@@ -35,7 +37,10 @@ class ProcessingResult:
     tesseract_available: bool = False
 
 
-def process_pdf(file_path: str) -> ProcessingResult:
+MAX_PAGES = int(os.getenv("MAX_PAGES", "300"))
+
+
+def process_pdf(file_path: str, cancelled: Event | None = None) -> ProcessingResult:
     """
     Process a PDF file end-to-end using pypdfium2 + Tesseract.
 
@@ -55,9 +60,13 @@ def process_pdf(file_path: str) -> ProcessingResult:
     doc = open_pdf(file_path)
     try:
         result.total_pages = len(doc)
+        if result.total_pages > MAX_PAGES:
+            raise ValueError("PDF exceeds the page limit")
         page_texts: List[str] = []
 
         for page_index in range(len(doc)):
+            if cancelled and cancelled.is_set():
+                raise InterruptedError("Client disconnected")
             page = doc[page_index]
             page_number = page_index + 1  # 1-based for API/diagnostics
 

@@ -11,19 +11,22 @@ import hmac
 import logging
 import os
 import tempfile
-import uuid
+import asyncio
+import threading
+import anyio
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile
+from fastapi import Request, APIRouter, Depends, File, Header, HTTPException, UploadFile
 
 from app.config import MAX_UPLOAD_BYTES, PYTHON_SERVICE_TOKEN
 from app.schemas.pdf import PDFErrorResponse, PDFSuccessResponse, ProcessingDiagnostics
-from app.services.ocr_service import is_tesseract_available
+
 from app.services.pdf_processor import process_pdf
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+processing_lock = asyncio.Lock()
 
 # Allowed MIME types (same set as the Node backend)
 _ALLOWED_MIME_TYPES = {
@@ -78,10 +81,9 @@ def _validate_upload(file: UploadFile) -> None:
             detail=f"Invalid file extension '{ext}'. Only .pdf files are accepted.",
         )
 
-    # MIME type check (some clients send generic types; be lenient on
-    # octet-stream but strict on anything else)
+    # Require a PDF MIME type and validate the signature below.
     ct = (file.content_type or "").lower()
-    if ct and ct != "application/octet-stream" and ct not in _ALLOWED_MIME_TYPES:
+    if ct not in _ALLOWED_MIME_TYPES:
         raise HTTPException(
             status_code=400,
             detail=f"Invalid content type '{ct}'. Only PDF files are accepted.",
@@ -94,48 +96,54 @@ def _validate_upload(file: UploadFile) -> None:
     responses={
         400: {"model": PDFErrorResponse},
         401: {"model": PDFErrorResponse},
+        413: {"model": PDFErrorResponse},
         500: {"model": PDFErrorResponse},
     },
     dependencies=[Depends(verify_service_token)],
     summary="Process a PDF and extract text",
 )
-async def process_pdf_endpoint(file: UploadFile = File(...)):
+async def process_pdf_endpoint(request: Request, file: UploadFile = File(...)):
     """
     Accept a PDF via multipart upload, extract text (with page-level OCR
     as needed), and return the result as JSON.
     """
     _validate_upload(file)
 
-    # Read the entire upload into memory first so we can check size
-    contents = await file.read()
-    if len(contents) > MAX_UPLOAD_BYTES:
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                f"File too large ({len(contents)} bytes). "
-                f"Maximum allowed is {MAX_UPLOAD_BYTES} bytes "
-                f"({MAX_UPLOAD_BYTES // (1024 * 1024)} MB)."
-            ),
-        )
-
-    if len(contents) == 0:
-        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
-
-    # Write to a secure temp file — UUID name prevents any path-traversal
-    tmp_fd = None
     tmp_path = None
     try:
-        tmp_fd, tmp_path = tempfile.mkstemp(
-            suffix=".pdf", prefix=f"pocketdesk-{uuid.uuid4().hex[:8]}-"
-        )
-        os.write(tmp_fd, contents)
-        os.close(tmp_fd)
-        tmp_fd = None  # Mark as closed
+        with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
+            tmp_path = tmp.name
+            total = 0
+            while block := await file.read(256 * 1024):
+                total += len(block)
+                if total > MAX_UPLOAD_BYTES:
+                    raise HTTPException(status_code=413, detail="File too large")
+                if total == len(block) and not block.startswith(b"%PDF-"):
+                    raise ValueError("Cannot open PDF: invalid signature")
+                await anyio.to_thread.run_sync(tmp.write, block)
+            if not total:
+                raise HTTPException(status_code=400, detail="Uploaded file is empty.")
 
-        # Free the in-memory copy
-        del contents
+        # PDFium calls must be serialized within a process.
+        cancelled = threading.Event()
 
-        result = process_pdf(tmp_path)
+        async def monitor():
+            while not cancelled.is_set():
+                if await request.is_disconnected():
+                    cancelled.set()
+                    return
+                await asyncio.sleep(0.25)
+
+        watcher = asyncio.create_task(monitor())
+        try:
+            async with processing_lock:
+                if cancelled.is_set():
+                    raise HTTPException(status_code=499, detail="Client disconnected")
+                result = await anyio.to_thread.run_sync(process_pdf, tmp_path, cancelled)
+        finally:
+            cancelled.set()
+            watcher.cancel()
+            await asyncio.gather(watcher, return_exceptions=True)
 
         return PDFSuccessResponse(
             success=True,
@@ -178,11 +186,6 @@ async def process_pdf_endpoint(file: UploadFile = File(...)):
 
     finally:
         # Ensure the temp file is always cleaned up
-        if tmp_fd is not None:
-            try:
-                os.close(tmp_fd)
-            except OSError:
-                pass
         if tmp_path and os.path.exists(tmp_path):
             try:
                 os.unlink(tmp_path)

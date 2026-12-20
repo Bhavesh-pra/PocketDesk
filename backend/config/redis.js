@@ -1,28 +1,85 @@
 const Redis = require("ioredis");
 
-// Redis is optional. It is only used for BullMQ queues (reminders, PDF processing).
-// On Railway, set REDIS_URL to enable queue features.
-// Without Redis, the app starts normally — queues are simply disabled.
+const connections = new Set();
+const connectionStates = new Map();
 
-let redis = null;
+const redisConfigured = () => Boolean(process.env.REDIS_URL);
 
-if (process.env.REDIS_URL) {
-  redis = new Redis(process.env.REDIS_URL, {
-    maxRetriesPerRequest: null,
-    enableReadyCheck: false,
+const createRedisConnection = (name) => {
+  if (!redisConfigured()) {
+    console.warn(`[REDIS] ${name} connection not created — REDIS_URL is not set.`);
+    return null;
+  }
+
+  const connection = new Redis(process.env.REDIS_URL, {
+    connectionName: `pocketdesk:${name}`,
+    maxRetriesPerRequest: name.startsWith("worker:") || name === "limits" ? null : 1,
+    enableReadyCheck: true,
+    retryStrategy: (attempt) => Math.min(attempt * 500, 5000),
   });
 
-  redis.on("connect", () => {
-    console.log("[REDIS] Connected successfully");
+  connectionStates.set(connection, "connecting");
+  connections.add(connection);
+
+  connection.on("connect", () => {
+    connectionStates.set(connection, "connecting");
+    console.log(JSON.stringify({ event: "redis.connecting", name }));
+  });
+  connection.on("ready", () => {
+    connectionStates.set(connection, "ready");
+    console.log(JSON.stringify({ event: "redis.ready", name }));
+  });
+  connection.on("reconnecting", (delay) => {
+    connectionStates.set(connection, "reconnecting");
+    console.warn(JSON.stringify({ event: "redis.reconnecting", name, delayMs: delay }));
+  });
+  connection.on("close", () => {
+    connectionStates.set(connection, "closed");
+    console.warn(JSON.stringify({ event: "redis.closed", name }));
+  });
+  connection.on("error", (error) => {
+    connectionStates.set(connection, "error");
+    console.error(
+      JSON.stringify({
+        event: "redis.error",
+        name,
+        error: String(error?.message || error).slice(0, 500),
+      })
+    );
   });
 
-  redis.on("error", (err) => {
-    console.error("[REDIS] Connection error:", err.message);
-  });
+  return connection;
+};
 
-  console.log("[REDIS] Enabled — connecting to REDIS_URL");
-} else {
-  console.log("[REDIS] Disabled — REDIS_URL not set. Queue features (reminders, PDF worker) will be unavailable.");
-}
+const getRedisStatus = () => {
+  if (!redisConfigured()) return { configured: false, ready: false, connections: 0 };
 
-module.exports = redis;
+  const states = [...connections].map((connection) => connectionStates.get(connection));
+  return {
+    configured: true,
+    ready: states.length > 0 && states.every((state) => state === "ready"),
+    connections: states.length,
+    states,
+  };
+};
+
+const closeRedisConnections = async () => {
+  await Promise.all(
+    [...connections].map(async (connection) => {
+      try {
+        await connection.quit();
+      } catch {
+        connection.disconnect();
+      }
+    })
+  );
+  connections.clear();
+  connectionStates.clear();
+};
+
+module.exports = {
+  createRedisConnection,
+  getRedisStatus,
+  closeRedisConnections,
+  redisConfigured,
+};

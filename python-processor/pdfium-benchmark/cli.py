@@ -19,10 +19,8 @@ import logging
 import os
 import sys
 
-# Ensure the benchmark directory is on the path when run directly
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-
-from pdfium_processor import process_pdf
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from app.services.pdf_processor import process_pdf
 
 
 def main() -> None:

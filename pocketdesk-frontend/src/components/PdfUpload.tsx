@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { uploadError } from "../services/jobs";
 import API from "../services/api";
 
 interface Props {
@@ -17,12 +18,16 @@ export default function PdfUpload({ onUploadSuccess }: Props) {
       setMessage(null);
       const formData = new FormData();
       formData.append("pdf", file);
-      await API.post("/pdf/upload", formData);
-      setMessage({ text: "PDF uploaded & indexed successfully", ok: true });
+      const response = await API.post("/pdf/upload", formData);
+      const status = response.data?.pdf?.processingStatus;
+      setMessage({
+        text: status === "queued" ? "PDF uploaded and queued for indexing" : "PDF uploaded successfully",
+        ok: true
+      });
       setFile(null);
       onUploadSuccess();
-    } catch (err: any) {
-      setMessage({ text: err.response?.data?.message || "Upload failed", ok: false });
+    } catch (err) {
+      setMessage({ text: uploadError(err), ok: false });
     } finally {
       setLoading(false);
     }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
+import { waitForJob, uploadError } from "../services/jobs";
 import API from "../services/api";
 
 interface Video {
@@ -13,16 +14,15 @@ type Tab = "youtube" | "uploaded";
 
 // Extract YouTube video ID from any URL format
 function extractYouTubeId(url: string): string | null {
-  const patterns = [
-    /(?:youtube\.com\/watch\?v=)([^&\n?#]+)/,
-    /(?:youtu\.be\/)([^&\n?#]+)/,
-    /(?:youtube\.com\/embed\/)([^&\n?#]+)/,
-  ];
-  for (const pattern of patterns) {
-    const match = url.match(pattern);
-    if (match) return match[1];
-  }
-  return null;
+  try {
+    const parsed = new URL(url);
+    if (!["https:", "http:"].includes(parsed.protocol)) return null;
+    const [kind, value] = parsed.pathname.split("/").slice(1);
+    const host = parsed.hostname.replace(/^(www|m)\./, "");
+    const id = parsed.hostname === "youtu.be" ? kind : host !== "youtube.com" ? null :
+      kind === "watch" ? parsed.searchParams.get("v") : ["shorts","live","embed"].includes(kind) ? value : null;
+    return id && /^[\w-]{11}$/.test(id) ? id : null;
+  } catch { return null; }
 }
 
 export default function VideosPage() {
@@ -248,7 +248,7 @@ function UploadedTab() {
       setUploading(true);
       setProgress("Uploading...");
 
-      await API.post("/video/upload", formData, {
+      const { data } = await API.post("/video/upload", formData, {
         headers: { "Content-Type": "multipart/form-data" },
         onUploadProgress: (e) => {
           if (e.total) {
@@ -259,18 +259,19 @@ function UploadedTab() {
       });
 
       setProgress("Processing transcript... this may take a moment.");
+      await waitForJob(data.jobId);
       setFile(null);
       await loadVideos();
       setProgress("Done! Transcript extracted and added to your knowledge base.");
       setTimeout(() => setProgress(""), 4000);
     } catch (err) {
-      setProgress((err as { response?: { data?: { message?: string } } })?.response?.data?.message || "Upload failed");
+      setProgress(uploadError(err));
     } finally {
       setUploading(false);
     }
   };
 
-  const handleDelete = async (id: string, _name: string) => {
+  const handleDelete = async (id: string) => {
 
     try {
       await API.delete(`/video/${id}`);
@@ -292,7 +293,7 @@ function UploadedTab() {
         <div className="flex gap-3 flex-wrap items-center">
           <input
             type="file"
-            accept="video/*"
+            accept="video/mp4,video/quicktime,video/webm"
             disabled={uploading}
             onChange={(e) => setFile(e.target.files?.[0] || null)}
             className="text-sm text-neutral-300 file:mr-3 file:bg-blue-600 file:text-white file:px-3 file:py-1 file:border-0 file:text-sm file:cursor-pointer file:rounded"
@@ -353,7 +354,7 @@ function UploadedTab() {
                   <div className="flex items-center gap-1.5 animate-in fade-in slide-in-from-right-1 duration-200">
                     <button
                       onClick={() => {
-                        handleDelete(v._id, v.fileName);
+                        handleDelete(v._id);
                         setConfirmingDelete(null);
                       }}
                       className="px-2 py-1 text-[10px] bg-red-600 hover:bg-red-700 text-white rounded transition-colors font-semibold"

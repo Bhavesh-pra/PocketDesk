@@ -7,12 +7,12 @@ export interface AuthResponse {
 export interface Pdf {
   _id: string;
   fileName: string;
-  uploadedAt: string;
+  filePath: string;
+  uploadedAt?: string;
+  processingStatus?: "queued" | "processing" | "completed" | "failed";
+  processingError?: string;
 }
 
 export interface ChatResponse {
-answer: string;
-sources: {
-text: string;
-}[];
+  answer: string;
 }

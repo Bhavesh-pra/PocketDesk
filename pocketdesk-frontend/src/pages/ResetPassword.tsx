@@ -2,7 +2,7 @@ import { useState, useContext } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import API from "../services/api";
-import { AuthContext } from "../context/AuthContext";
+import { AuthContext } from "../context/auth";
 
 export default function ResetPassword() {
   const [password, setPassword] = useState("");

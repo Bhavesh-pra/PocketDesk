@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Mail, Loader2, Sparkles, Cpu, Users, Layers, Milestone } from "lucide-react";
+import { isAxiosError } from "axios";
 import API from "../services/api";
 
 interface Feature {
@@ -33,12 +34,11 @@ export default function ComingSoon() {
         setStatus("success");
         setEmail("");
       }
-    } catch (err: any) {
-      console.error(err);
+    } catch (err) {
       setStatus("error");
-      if (err.response?.data?.error) {
+      if (isAxiosError(err) && err.response?.data?.error) {
         setErrorMessage(err.response.data.error);
-      } else if (err.response?.data?.details?.[0]) {
+      } else if (isAxiosError(err) && err.response?.data?.details?.[0]) {
         setErrorMessage(err.response.data.details[0]);
       } else {
         setErrorMessage("Something went wrong. Please try again.");

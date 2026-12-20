@@ -1,46 +1,49 @@
 const mongoose = require("mongoose");
 
 const imageSchema = new mongoose.Schema({
+  userId: {
+    index: true,
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "User",
+  },
 
-userId:{
-type:mongoose.Schema.Types.ObjectId,
-ref:"User"
-},
+  albumId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Album",
+  },
 
-albumId:{
-type:mongoose.Schema.Types.ObjectId,
-ref:"Album"
-},
+  processingStatus: String,
+  processingAttempts: { type: Number, default: 0 },
+  processingStartedAt: Date,
+  processingError: String,
+  fileName: String,
 
-fileName:String,
+  filePath: String,
 
-filePath:String,
+  fileKey: String,
 
-fileKey:String,
+  mimeType: String,
 
-mimeType:String,
+  extractedText: String,
 
-extractedText:String,
+  chunks: [
+    {
+      text: String,
+      embedding: [Number],
+      sourceType: String,
+      sourceName: String,
+    },
+  ],
 
-chunks:[
-{
-text:String,
-embedding:[Number],
-sourceType:String,
-sourceName:String
-}
-],
+  size: {
+    type: Number,
+    default: 0,
+  },
 
-size: {
-  type: Number,
-  default: 0
-},
-
-createdAt:{
-type:Date,
-default:Date.now
-}
-
+  createdAt: {
+    type: Date,
+    default: Date.now,
+  },
 });
 
-module.exports = mongoose.model("Image",imageSchema);
+module.exports = mongoose.model("Image", imageSchema);

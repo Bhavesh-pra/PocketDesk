@@ -1,31 +1,35 @@
 import axios from "axios";
 
-const defaultApiUrl = import.meta.env.DEV
-  ? "http://localhost:5000"
-  : "https://pocketdesk-56id.onrender.com";
-
-const configuredApiUrl = import.meta.env.VITE_API_URL;
-const rawApiUrl = configuredApiUrl?.includes("pocketdesk-production.up.railway.app")
-  ? defaultApiUrl
-  : configuredApiUrl || defaultApiUrl;
-
-export const API_BASE_URL = `${rawApiUrl.replace(/\/+$/, "")}/api`;
-
-const getRequestUrl = (baseURL?: string, url?: string) => {
-  if (!url) {
-    return baseURL || "";
+const isLocalhostUrl = (url?: string): boolean => {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+  } catch {
+    return url.includes("localhost") || url.includes("127.0.0.1");
   }
-
-  if (/^https?:\/\//i.test(url)) {
-    return url;
-  }
-
-  if (!baseURL) {
-    return url;
-  }
-
-  return new URL(url.replace(/^\//, ""), `${baseURL.replace(/\/+$/, "")}/`).toString();
 };
+
+const getBaseApiUrl = (): string => {
+  const configuredApiUrl = import.meta.env.VITE_API_URL?.trim();
+  const defaultDevApiUrl = "http://localhost:5000";
+  if (import.meta.env.DEV) {
+    // In development:
+    // 1. Explicitly reject any production Render URLs
+    // 2. Only allow configured development URL if it is also localhost
+    // 3. Otherwise default to http://localhost:5000
+    if (configuredApiUrl && !configuredApiUrl.includes("onrender.com") && isLocalhostUrl(configuredApiUrl)) {
+      return configuredApiUrl;
+    }
+    return defaultDevApiUrl;
+  }
+
+  if (["www.pocketdesk.in", "pocketdesk.in"].includes(window.location.hostname)) return window.location.origin;
+  return configuredApiUrl || window.location.origin;
+};
+
+const rawApiUrl = getBaseApiUrl();
+export const API_BASE_URL = `${rawApiUrl.replace(/\/+$/, "")}/api`;
 
 const API = axios.create({
   baseURL: API_BASE_URL,
@@ -45,70 +49,58 @@ export const clearAccessToken = () => {
 };
 
 API.interceptors.request.use((req) => {
-  const requestUrl = getRequestUrl(req.baseURL, req.url);
-
-  console.log("[API] Request", {
-    method: req.method?.toUpperCase() || "GET",
-    url: requestUrl,
-    hasAuth: Boolean(accessToken)
-  });
-
   if (accessToken) {
     req.headers.Authorization = `Bearer ${accessToken}`;
   }
   return req;
 });
 
-API.interceptors.response.use(
-  (res) => {
-    console.log("[API] Response", {
-      method: res.config.method?.toUpperCase() || "GET",
-      url: getRequestUrl(res.config.baseURL, res.config.url),
-      status: res.status
-    });
-    return res;
-  },
-  async (error) => {
-    const originalRequest = error.config;
+let pending: Promise<{accessToken: string; email: string; role: string}> | undefined;
 
-    console.log("[API] Error", {
-      method: originalRequest?.method?.toUpperCase() || "GET",
-      url: getRequestUrl(originalRequest?.baseURL, originalRequest?.url),
-      status: error.response?.status || null,
-      data: error.response?.data || null
-    });
+async function requestRefresh() {
+  const { data } = await axios.post(API_BASE_URL + "/auth/refresh", {}, { withCredentials: true });
+  setAccessToken(data.accessToken);
+  return data;
+}
 
-    if (
-      error.response?.status === 401 &&
-      !originalRequest._retry &&
-      !originalRequest.url?.includes("/auth/refresh") &&
-      !originalRequest.url?.includes("/auth/login") &&
-      !originalRequest.url?.includes("/auth/signup") &&
-      !originalRequest.responseType
-    ) {
-      originalRequest._retry = true;
+export function refreshSession() {
+  // Tabs share an HTTP-only cookie. Serialize rotation across tabs where supported.
+  pending ??= (globalThis.navigator?.locks
+    ? navigator.locks.request("pocketdesk-refresh", requestRefresh)
+    : requestRefresh()).finally(() => { pending = undefined; });
+  return pending;
+}
 
-      try {
-        const res = await axios.post(
-          `${API.defaults.baseURL}/auth/refresh`,
-          {},
-          { withCredentials: true }
-        );
+export async function logoutSession() {
+  await pending?.catch(() => undefined);
+  clearAccessToken();
+  await API.post("/auth/logout");
+}
 
-        const newToken = res.data.accessToken;
-        setAccessToken(newToken);
-        originalRequest.headers.Authorization = `Bearer ${newToken}`;
-
-        return API(originalRequest);
-      } catch {
+export async function renewToken(previous: string | null) {
+  if (previous === accessToken && previous) {
+    try {
+      await refreshSession();
+    } catch (error) {
+      if (axios.isAxiosError(error) && [401, 403].includes(error.response?.status ?? 0)) {
         clearAccessToken();
-        window.location.href = "/login";
-        return Promise.reject(error);
+        if (window.location.pathname !== "/login") window.location.replace("/login");
       }
+      throw error;
     }
-
-    return Promise.reject(error);
   }
-);
+  return accessToken;
+}
+
+API.interceptors.response.use(response => response, async error => {
+  const request = error.config;
+  if (error.response?.status === 401 && request && !request._retry &&
+      !request.url?.includes("/auth/") && accessToken) {
+    request._retry = true;
+    if (request.headers.Authorization === "Bearer " + accessToken) await renewToken(accessToken);
+    if (accessToken) return API(request);
+  }
+  throw error;
+});
 
 export default API;

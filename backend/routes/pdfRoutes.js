@@ -2,45 +2,24 @@ const express = require("express");
 
 const router = express.Router();
 
-const authMiddleware =
-require("../middleware/authMiddleware");
+const authMiddleware = require("../middleware/authMiddleware");
 
-const { upload } =
-require("../services/pdfService");
-
-const {
-uploadPdf,
-getAllPdfs,
-deletePdf
-} = require("../controllers/pdfController");
-
+const { upload: receive } = require("../middleware/upload");
+const { validateObjectId: valid } = require("../middleware/validationMiddleware");
+const { uploadPdf, getAllPdfs, getPdfStatus, deletePdf } = require("../controllers/pdfController");
 
 // Upload PDF
 
-router.post(
-"/upload",
-authMiddleware,
-upload.single("pdf"),   // IMPORTANT
-uploadPdf
-);
-
+router.post("/upload", authMiddleware, receive("pdf", uploadPdf));
 
 // Get PDFs
 
-router.get(
-"/all",
-authMiddleware,
-getAllPdfs
-);
+router.get("/all", authMiddleware, getAllPdfs);
 
+router.get("/:id/status", authMiddleware, valid("id"), getPdfStatus);
 
 // Delete PDF
 
-router.delete(
-"/:id",
-authMiddleware,
-deletePdf
-);
-
+router.delete("/:id", authMiddleware, valid("id"), deletePdf);
 
 module.exports = router;

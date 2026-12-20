@@ -6,8 +6,8 @@ through the service, and prints a detailed performance report.
 
 Also supports benchmarking a real PDF file passed as a CLI argument:
 
-    python tests/test_benchmark.py                  # synthetic only
-    python tests/test_benchmark.py path/to/real.pdf  # include real PDF
+    python tests/benchmark.py                  # synthetic only
+    python tests/benchmark.py path/to/real.pdf  # include real PDF
 
 Run from the python-processor/ directory.
 """
@@ -22,77 +22,29 @@ import time
 # Ensure the app package is importable when running as a script
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-import fitz  # PyMuPDF
-
 from app.services.ocr_service import is_tesseract_available
 from app.services.pdf_processor import process_pdf
+from tests.pdf_samples import _make_text_pdf, _make_image_pdf, _make_mixed_pdf
 
 
-# ──────────────────────────────────────────────────────────────────────────
-# Synthetic PDF generators (same as test_api.py but parameterised)
-# ──────────────────────────────────────────────────────────────────────────
-
-def make_text_pdf(pages: int) -> str:
-    """Create a native-text PDF and return the temp file path."""
-    fd, path = tempfile.mkstemp(suffix=".pdf")
-    os.close(fd)
-    doc = fitz.open()
-    for i in range(pages):
-        page = doc.new_page(width=612, height=792)
-        text = f"Page {i + 1}. " + ("Lorem ipsum dolor sit amet, consectetur adipiscing elit. " * 8)
-        page.insert_text((72, 72), text, fontsize=11)
-    doc.save(path)
-    doc.close()
-    return path
+def sample_file(data):
+    with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
+        tmp.write(data)
+        return tmp.name
 
 
-def make_image_pdf(pages: int) -> str:
-    """Create a scanned (image-only) PDF and return the temp file path."""
-    fd, path = tempfile.mkstemp(suffix=".pdf")
-    os.close(fd)
-    doc = fitz.open()
-    for i in range(pages):
-        tmp = fitz.open()
-        tp = tmp.new_page(width=612, height=792)
-        tp.insert_text((72, 200), f"Scanned page {i + 1}: OCR benchmark text content here.", fontsize=14)
-        pix = tp.get_pixmap(dpi=150)
-        img = pix.tobytes("png")
-        tmp.close()
-
-        page = doc.new_page(width=612, height=792)
-        page.insert_image(page.rect, stream=img)
-
-    doc.save(path)
-    doc.close()
-    return path
+def make_text_pdf(pages):
+    return sample_file(_make_text_pdf(pages))
 
 
-def make_mixed_pdf(text_pages: int, image_pages: int) -> str:
-    """Create a mixed PDF and return the temp file path."""
-    fd, path = tempfile.mkstemp(suffix=".pdf")
-    os.close(fd)
-    doc = fitz.open()
-    for i in range(text_pages):
-        page = doc.new_page(width=612, height=792)
-        text = f"Native text page {i + 1}. " + ("The quick brown fox jumps over the lazy dog. " * 6)
-        page.insert_text((72, 72), text, fontsize=11)
-
-    for i in range(image_pages):
-        tmp = fitz.open()
-        tp = tmp.new_page(width=612, height=792)
-        tp.insert_text((72, 200), f"Image page {text_pages + i + 1}: needs OCR.", fontsize=14)
-        pix = tp.get_pixmap(dpi=150)
-        img = pix.tobytes("png")
-        tmp.close()
-        page = doc.new_page(width=612, height=792)
-        page.insert_image(page.rect, stream=img)
-
-    doc.save(path)
-    doc.close()
-    return path
+def make_image_pdf(pages):
+    return sample_file(_make_image_pdf(pages))
 
 
-# ──────────────────────────────────────────────────────────────────────────
+def make_mixed_pdf(text_pages, image_pages):
+    return sample_file(_make_mixed_pdf(text_pages, image_pages))
+
+
 # Benchmark runner
 # ──────────────────────────────────────────────────────────────────────────
 

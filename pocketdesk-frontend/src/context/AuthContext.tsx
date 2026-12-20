@@ -1,19 +1,9 @@
-import { createContext, useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import type { ReactNode } from "react";
-import API from "../services/api";
-import { clearAccessToken, setAccessToken } from "../services/api";
 
-interface AuthContextType {
-  token: string | null;
-  email: string | null;
-  role: string | null;
-  login: (token: string, email: string, role: string) => void;
-  logout: () => void;
-  loading: boolean;
-}
+import { logoutSession, refreshSession, clearAccessToken, setAccessToken } from "../services/api";
 
-export const AuthContext = createContext<AuthContextType | null>(null);
-
+import { AuthContext } from "./auth";
 export default function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [email, setEmail] = useState<string | null>(null);
@@ -21,6 +11,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const login = (jwt: string, userEmail: string, userRole: string) => {
+    sessionStorage.removeItem("sessionId");
     setAccessToken(jwt);
     setToken(jwt);
     setEmail(userEmail);
@@ -29,10 +20,11 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = async () => {
     try {
-      await API.post("/auth/logout");
+      await logoutSession();
     } catch {
       // Ignore error on logout
     }
+    sessionStorage.removeItem("sessionId");
     setToken(null);
     setEmail(null);
     setRole(null);
@@ -42,11 +34,11 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const refreshUser = async () => {
       try {
-        const res = await API.post("/auth/refresh");
-        setAccessToken(res.data.accessToken);
-        setToken(res.data.accessToken);
-        setEmail(res.data.email || null);
-        setRole(res.data.role || null);
+        const data = await refreshSession();
+        setAccessToken(data.accessToken);
+        setToken(data.accessToken);
+        setEmail(data.email || null);
+        setRole(data.role || null);
       } catch {
         setToken(null);
         setEmail(null);

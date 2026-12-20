@@ -1,101 +1,81 @@
 const Album = require("../models/album");
 
-
 // CREATE ALBUM
-const createAlbum = async (req,res)=>{
+const createAlbum = async (req, res) => {
+  try {
+    const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
 
-try{
+    if (!name || name.length > 100) {
+      return res.status(400).json({
+        message: "Album name required",
+      });
+    }
 
-const { name } = req.body;
+    const album = await Album.create({
+      userId: req.userId,
+      name,
+    });
 
-if(!name){
-return res.status(400).json({
-message:"Album name required"
-});
-}
+    res.json(album);
+  } catch (err) {
+    console.error(
+      JSON.stringify({ event: "request.failed", requestId: req.requestId, type: err?.name })
+    );
 
-const album = await Album.create({
-
-userId:req.userId,
-name
-
-});
-
-res.json(album);
-
-}catch(err){
-
-console.log(err);
-
-res.status(500).json({
-message:"Create album failed"
-});
-
-}
-
+    res.status(500).json({
+      message: "Create album failed",
+    });
+  }
 };
-
 
 // GET USER ALBUMS
-const getAlbums = async (req,res)=>{
+const getAlbums = async (req, res) => {
+  try {
+    const albums = await Album.find({
+      userId: req.userId,
+    }).sort({ createdAt: -1 });
 
-try{
-
-const albums = await Album.find({
-userId:req.userId
-}).sort({createdAt:-1});
-
-res.json(albums);
-
-}catch(err){
-
-res.status(500).json({
-message:"Fetch albums failed"
-});
-
-}
-
+    res.json(albums);
+  } catch (err) {
+    res.status(500).json({
+      message: "Fetch albums failed",
+    });
+  }
 };
 
-
 // DELETE ALBUM
-const deleteAlbum = async (req,res)=>{
+const deleteAlbum = async (req, res) => {
+  try {
+    const album = await Album.findOneAndDelete({
+      _id: req.params.id,
+      userId: req.userId,
+    });
 
-try{
+    if (!album) {
+      return res.status(404).json({
+        message: "Album not found",
+      });
+    }
 
-const album = await Album.findOne({
-_id:req.params.id,
-userId:req.userId
-});
+    const { models, cleanup } = require("../services/assets");
+    const filter = { albumId: album._id, userId: req.userId };
+    for await (const image of models.image.find(filter).select("fileKey").cursor()) {
+      await models.image.deleteOne({ ...filter, _id: image._id });
+      await cleanup(image.fileKey);
+    }
 
-if(!album){
-return res.status(404).json({
-message:"Album not found"
-});
-}
-
-await Album.deleteOne({
-_id:req.params.id
-});
-
-res.json({
-message:"Album deleted"
-});
-
-}catch(err){
-
-res.status(500).json({
-message:"Delete album failed"
-});
-
-}
-
+    res.json({
+      message: "Album deleted",
+    });
+  } catch (err) {
+    res.status(500).json({
+      message: "Delete album failed",
+    });
+  }
 };
 
 module.exports = {
-
-createAlbum,
-getAlbums,
-deleteAlbum
-
+  createAlbum,
+  getAlbums,
+  deleteAlbum,
 };

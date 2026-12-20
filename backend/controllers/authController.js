@@ -1,40 +1,18 @@
-const User =
-require("../models/user");
+const User = require("../models/user");
 
-const bcrypt =
-require("bcryptjs");
+const bcrypt = require("bcryptjs");
 
-const jwt =
-require("jsonwebtoken");
+const jwt = require("jsonwebtoken");
 
 const generateAccessToken = (userId, role, email) => {
-  return jwt.sign(
-    { userId, role, email },
-    process.env.JWT_SECRET,
-    { expiresIn: "15m" }
-  );
+  return jwt.sign({ userId, role, email, kind: "access" }, process.env.JWT_SECRET, { expiresIn: "15m" });
 };
 
 const generateRefreshToken = (userId, version) => {
-  return jwt.sign(
-    { userId, version },
-    process.env.JWT_SECRET,
-    { expiresIn: "7d" }
-  );
+  return jwt.sign({ userId, version }, process.env.JWT_SECRET, { expiresIn: "7d" });
 };
 
-const isValidEmail = (email) => {
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  return emailRegex.test(email);
-};
-
-const isStrongPassword = (password) => {
-  if (password.length < 8) return false;
-  const hasUpper = /[A-Z]/.test(password);
-  const hasLower = /[a-z]/.test(password);
-  const hasNumber = /[0-9]/.test(password);
-  return hasUpper && hasLower && hasNumber;
-};
+const { isValidEmail, isStrongPassword } = require("../middleware/validationMiddleware");
 
 const errorResponse = (res, status, message) => {
   return res.status(status).json({ error: message });
@@ -47,7 +25,7 @@ const getRefreshCookieOptions = () => {
     httpOnly: true,
     secure: isProduction,
     sameSite: isProduction ? "none" : "strict",
-    maxAge: 7 * 24 * 60 * 60 * 1000
+    maxAge: 7 * 24 * 60 * 60 * 1000,
   };
 };
 
@@ -57,132 +35,89 @@ const getRefreshClearCookieOptions = () => {
 };
 
 // SIGNUP
-const signup =
-async (req,res)=>{
+const signup = async (req, res) => {
+  try {
+    const { email, password } = req.body;
 
-try{
+    const normalizedEmail = email;
 
-const { email, password } =
-req.body;
+    const existingUser = await User.findOne({
+      email: normalizedEmail,
+    });
 
-if(!email || !password){
-  return errorResponse(res, 400, "Email and password are required");
-}
+    if (existingUser) {
+      return errorResponse(res, 409, "User already exists");
+    }
 
-const normalizedEmail = email.toLowerCase().trim();
+    const hashedPassword = await bcrypt.hash(password, 12);
 
-if(!isValidEmail(normalizedEmail)){
-  return errorResponse(res, 400, "Invalid email format");
-}
+    const user = await User.create({
+      email: normalizedEmail,
+      password: hashedPassword,
+    });
 
-if(!isStrongPassword(password)){
-  return errorResponse(res, 400, "Password must be at least 8 characters with uppercase, lowercase, and number");
-}
+    const accessToken = generateAccessToken(user._id, user.role, user.email);
+    const refreshToken = generateRefreshToken(user._id, user.refreshTokenVersion);
 
-const existingUser =
-await User.findOne({
-email: normalizedEmail
-});
+    res.cookie("refreshToken", refreshToken, {
+      ...getRefreshCookieOptions(),
+    });
 
-if(existingUser){
-  return errorResponse(res, 400, "User already exists");
-}
-
-const hashedPassword =
-await bcrypt.hash(password,12);
-
-const user =
-await User.create({
-  email: normalizedEmail,
-  password: hashedPassword
-});
-
-const accessToken = generateAccessToken(user._id, user.role, user.email);
-const refreshToken = generateRefreshToken(user._id, user.refreshTokenVersion);
-
-res.cookie("refreshToken", refreshToken, {
-  ...getRefreshCookieOptions()
-});
-
-res.status(201).json({
-  accessToken,
-  email: user.email,
-  role: user.role
-});
-
-
-}catch(err){
-  console.error("Signup error:", err);
-  errorResponse(res, 500, "Signup failed");
-}
-
+    res.status(201).json({
+      accessToken,
+      email: user.email,
+      role: user.role,
+    });
+  } catch (err) {
+    if (err.code === 11000) return errorResponse(res, 409, "User already exists");
+    errorResponse(res, 500, "Signup failed");
+  }
 };
 
-
-
 // LOGIN
-const login =
-async (req,res)=>{
+const login = async (req, res) => {
+  try {
+    const { email, password } = req.body;
 
-try{
-console.log("[LOGIN] Controller reached");
-console.log("[LOGIN] Controller body =", req.body);
+    const normalizedEmail = email;
 
-const { email, password } =
-req.body;
+    const user = await User.findOne({
+      email: normalizedEmail,
+    });
 
+    if (!user) {
+      return errorResponse(res, 401, "Invalid credentials");
+    }
 
-if(!email || !password){
-  return errorResponse(res, 400, "Email and password are required");
-}
+    if (!user.isActive) {
+      return errorResponse(res, 403, "Account is deactivated");
+    }
 
-const normalizedEmail = email.toLowerCase().trim();
+    const valid = await bcrypt.compare(password, user.password);
 
-const user =
-await User.findOne({
-email: normalizedEmail
-});
+    if (!valid) {
+      return errorResponse(res, 401, "Invalid credentials");
+    }
 
-if(!user){
-  return errorResponse(res, 401, "Invalid credentials");
-}
+    user.lastLogin = new Date();
+    await user.save();
 
-if(!user.isActive){
-  return errorResponse(res, 403, "Account is deactivated");
-}
+    const accessToken = generateAccessToken(user._id, user.role, user.email);
+    const refreshToken = generateRefreshToken(user._id, user.refreshTokenVersion);
 
-const valid =
-await bcrypt.compare(
-password,
-user.password
-);
+    res.cookie("refreshToken", refreshToken, {
+      ...getRefreshCookieOptions(),
+    });
 
-if(!valid){
-  return errorResponse(res, 401, "Invalid credentials");
-}
-
-user.lastLogin = new Date();
-await user.save();
-
-const accessToken = generateAccessToken(user._id, user.role, user.email);
-const refreshToken = generateRefreshToken(user._id, user.refreshTokenVersion);
-
-res.cookie("refreshToken", refreshToken, {
-  ...getRefreshCookieOptions()
-});
-
-res.json({
-  accessToken,
-  email: user.email,
-  role: user.role
-});
-
-
-}catch(err){
-  console.error("Login error:", err);
-  errorResponse(res, 500, "Login failed");
-}
-
+    res.json({
+      accessToken,
+      email: user.email,
+      role: user.role,
+    });
+  } catch (err) {
+    console.error("Login error:");
+    errorResponse(res, 500, "Login failed");
+  }
 };
 
 const refresh = async (req, res) => {
@@ -194,35 +129,25 @@ const refresh = async (req, res) => {
     }
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await User.findById(decoded.userId).select("email role refreshTokenVersion isActive");
-
-    if (!user) {
-      return errorResponse(res, 401, "User not found");
-    }
-
-    if (!user.isActive) {
-      return errorResponse(res, 403, "Account is deactivated");
-    }
-
-    if (user.refreshTokenVersion !== decoded.version) {
-      return errorResponse(res, 401, "Refresh token invalidated");
-    }
-
-    const newVersion = user.refreshTokenVersion + 1;
-    user.refreshTokenVersion = newVersion;
-    await user.save();
+    if (!Number.isSafeInteger(decoded.version)) return errorResponse(res, 401, "Invalid refresh token");
+    const user = await User.findOneAndUpdate(
+      { _id: decoded.userId, isActive: true, refreshTokenVersion: decoded.version },
+      { $inc: { refreshTokenVersion: 1 } },
+      { returnDocument: "after", projection: "email role refreshTokenVersion" }
+    );
+    if (!user) return errorResponse(res, 401, "Refresh token invalidated");
+    const newVersion = user.refreshTokenVersion;
 
     const accessToken = generateAccessToken(user._id, user.role, user.email);
     const newRefreshToken = generateRefreshToken(user._id, newVersion);
 
     res.cookie("refreshToken", newRefreshToken, {
-      ...getRefreshCookieOptions()
+      ...getRefreshCookieOptions(),
     });
 
     res.json({ accessToken, email: user.email || "", role: user.role || "user" });
-
   } catch (err) {
-    console.error("Refresh error:", err);
+    console.error("Refresh error:");
     errorResponse(res, 401, "Invalid refresh token");
   }
 };
@@ -243,19 +168,18 @@ const logout = async (req, res) => {
 
 const crypto = require("crypto");
 const { Resend } = require("resend");
-const resend = new Resend(process.env.RESEND_API_KEY);
 
 const forgotPassword = async (req, res) => {
   try {
-    const { email } = req.body;
-    
-    if (!email) {
+    const { email } = req.body || {};
+
+    if (typeof email !== "string" || !isValidEmail(email)) {
       return errorResponse(res, 400, "Email is required");
     }
 
     const normalizedEmail = email.toLowerCase().trim();
     const user = await User.findOne({ email: normalizedEmail });
-    
+
     if (!user) {
       return res.status(200).json({ message: "If an account exists, a reset email will be sent" });
     }
@@ -275,20 +199,27 @@ const forgotPassword = async (req, res) => {
     `;
 
     try {
-      await resend.emails.send({
-        from: "PocketDesk <onboarding@resend.dev>",
+      const { error } = await new Resend(process.env.RESEND_API_KEY).emails.send({
+        from: process.env.RESEND_FROM || "PocketDesk <onboarding@resend.dev>",
         to: user.email,
         subject: "Password Reset Token",
         html: message,
       });
+      if (error) throw new Error("Delivery failed");
     } catch (emailErr) {
-      console.error("Email send error:", emailErr);
+      await User.updateOne(
+        { _id: user._id, resetPasswordToken: user.resetPasswordToken },
+        { $unset: { resetPasswordToken: 1, resetPasswordExpires: 1 } }
+      );
+      console.error(
+        JSON.stringify({ event: "password_reset.delivery_failed", requestId: req.requestId })
+      );
       return errorResponse(res, 500, "Failed to send email");
     }
 
     res.status(200).json({ message: "If an account exists, a reset email will be sent" });
   } catch (err) {
-    console.error("Forgot password error:", err);
+    console.error("Forgot password error:");
     errorResponse(res, 500, "Failed to process request");
   }
 };
@@ -306,14 +237,18 @@ const resetPassword = async (req, res) => {
       return errorResponse(res, 400, "Invalid or expired token");
     }
 
-    const { password } = req.body;
-    
-    if (!password) {
+    const { password } = req.body || {};
+
+    if (typeof password !== "string" || !password) {
       return errorResponse(res, 400, "Please provide a new password");
     }
 
     if (!isStrongPassword(password)) {
-      return errorResponse(res, 400, "Password must be at least 8 characters with uppercase, lowercase, and number");
+      return errorResponse(
+        res,
+        400,
+        "Password must be at least 8 characters with uppercase, lowercase, and number"
+      );
     }
 
     const isSamePassword = await bcrypt.compare(password, user.password);
@@ -331,23 +266,23 @@ const resetPassword = async (req, res) => {
     const refreshToken = generateRefreshToken(user._id, user.refreshTokenVersion);
 
     res.cookie("refreshToken", refreshToken, {
-      ...getRefreshCookieOptions()
+      ...getRefreshCookieOptions(),
     });
 
-    res.status(200).json({ accessToken, email: user.email, role: user.role, message: "Password reset successful" });
+    res
+      .status(200)
+      .json({ accessToken, email: user.email, role: user.role, message: "Password reset successful" });
   } catch (err) {
-    console.error("Reset password error:", err);
+    console.error("Reset password error:");
     errorResponse(res, 500, "Failed to reset password");
   }
 };
 
 module.exports = {
-
-signup,
-login,
-refresh,
-logout,
-forgotPassword,
-resetPassword
-
+  signup,
+  login,
+  refresh,
+  logout,
+  forgotPassword,
+  resetPassword,
 };

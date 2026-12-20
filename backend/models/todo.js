@@ -33,11 +33,22 @@ const todoSchema = new mongoose.Schema({
   },
 
   priority: {
-  type: String,
-  enum: ["low", "medium", "high"],
-  default: "medium"
-}
-});
+    type: String,
+    enum: ["low", "medium", "high"],
+    default: "medium"
+  },
+
+  // Notification failure tracking
+  notificationFailedAt: {
+    type: Date,
+    default: null
+  },
+
+  notificationError: {
+    type: String,
+    default: null
+  }
+}, { optimisticConcurrency: true });
 
 todoSchema.index({ userId: 1, scheduledTime: 1 });
 

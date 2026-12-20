@@ -7,24 +7,29 @@ const Note = require("../models/note");
 // List all users
 const getUsers = async (req, res) => {
   try {
-    const users = await User.find().select("-password").sort({ createdAt: -1 });
-    
-    // Enrich with asset counts (simplified for now)
-    const enrichedUsers = await Promise.all(users.map(async (user) => {
-      const pdfCount = await Pdf.countDocuments({ userId: user._id });
-      const imageCount = await Image.countDocuments({ userId: user._id });
-      const videoCount = await Video.countDocuments({ userId: user._id });
-      const noteCount = await Note.countDocuments({ userId: user._id });
-      
-      return {
-        ...user.toObject(),
-        assetCount: pdfCount + imageCount + videoCount + noteCount
-      };
+    const users = await User.find()
+      .select("email role isActive createdAt lastLogin lastLogout")
+      .sort({ createdAt: -1 })
+      .lean();
+    const groups = await Promise.all(
+      [Pdf, Image, Video, Note].map((Model) =>
+        Model.aggregate([{ $group: { _id: "$userId", count: { $sum: 1 } } }])
+      )
+    );
+    const counts = new Map();
+    for (const row of groups.flat()) {
+      const key = String(row._id);
+      counts.set(key, (counts.get(key) || 0) + row.count);
+    }
+    const enrichedUsers = users.map((user) => ({
+      ...user,
+      assetCount: counts.get(String(user._id)) || 0,
     }));
-
     res.json(enrichedUsers);
   } catch (err) {
-    console.error(err);
+    console.error(
+      JSON.stringify({ event: "request.failed", requestId: req.requestId, type: err?.name })
+    );
     res.status(500).json({ message: "Failed to fetch users" });
   }
 };
@@ -35,7 +40,7 @@ const toggleUserActive = async (req, res) => {
     const { id } = req.params;
     const user = await User.findById(id);
     if (!user) return res.status(404).json({ message: "User not found" });
-    
+
     // Don't allow deactivating self
     if (user._id.toString() === req.userId) {
       return res.status(400).json({ message: "You cannot deactivate yourself" });
@@ -43,9 +48,14 @@ const toggleUserActive = async (req, res) => {
 
     user.isActive = !user.isActive;
     await user.save();
-    res.json({ message: `User ${user.isActive ? 'activated' : 'deactivated'}`, isActive: user.isActive });
+    res.json({
+      message: `User ${user.isActive ? "activated" : "deactivated"}`,
+      isActive: user.isActive,
+    });
   } catch (err) {
-    console.error(err);
+    console.error(
+      JSON.stringify({ event: "request.failed", requestId: req.requestId, type: err?.name })
+    );
     res.status(500).json({ message: "Update failed" });
   }
 };
@@ -55,48 +65,48 @@ const getMetrics = async (req, res) => {
   try {
     // 1. Total Stats
     const totalUsers = await User.countDocuments();
-    
+
     const now = new Date();
     const thirtyDaysAgo = new Date(now - 30 * 24 * 60 * 60 * 1000);
     const activeUsers = await User.countDocuments({ lastLogin: { $gte: thirtyDaysAgo } });
 
     // 2. Storage aggregation
-    const pdfStorage = await Pdf.aggregate([{ $group: { _id: null, total: { $sum: "$size" } } }]);
-    const imageStorage = await Image.aggregate([{ $group: { _id: null, total: { $sum: "$size" } } }]);
-    const videoStorage = await Video.aggregate([{ $group: { _id: null, total: { $sum: "$size" } } }]);
-    const noteStorage = await Note.aggregate([{ $group: { _id: null, total: { $sum: "$size" } } }]);
-
-    const totalStorage = (pdfStorage[0]?.total || 0) + (imageStorage[0]?.total || 0) + 
-                         (videoStorage[0]?.total || 0) + (noteStorage[0]?.total || 0);
-
+    const stats = await Promise.all(
+      [Pdf, Image, Video, Note].map((Model) =>
+        Model.aggregate([{ $group: { _id: null, total: { $sum: "$size" }, count: { $sum: 1 } } }])
+      )
+    );
+    const totalStorage = stats.reduce((sum, rows) => sum + (rows[0]?.total || 0), 0);
     // 3. Signup Trends (last 7 days)
     const sevenDaysAgo = new Date(now - 7 * 24 * 60 * 60 * 1000);
     const signups = await User.aggregate([
       { $match: { createdAt: { $gte: sevenDaysAgo } } },
-      { $group: {
+      {
+        $group: {
           _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
-          count: { $sum: 1 }
-      }},
-      { $sort: { "_id": 1 } }
+          count: { $sum: 1 },
+        },
+      },
+      { $sort: { _id: 1 } },
     ]);
 
     // 4. Content Distribution
-    const distribution = [
-      { name: "PDFs", value: await Pdf.countDocuments() },
-      { name: "Images", value: await Image.countDocuments() },
-      { name: "Videos", value: await Video.countDocuments() },
-      { name: "Notes", value: await Note.countDocuments() }
-    ];
+    const distribution = ["PDFs", "Images", "Videos", "Notes"].map((name, i) => ({
+      name,
+      value: stats[i][0]?.count || 0,
+    }));
 
     res.json({
       totalUsers,
       activeUsers,
       totalStorage,
       signups,
-      distribution
+      distribution,
     });
   } catch (err) {
-    console.error(err);
+    console.error(
+      JSON.stringify({ event: "request.failed", requestId: req.requestId, type: err?.name })
+    );
     res.status(500).json({ message: "Failed to fetch metrics" });
   }
 };
@@ -104,5 +114,5 @@ const getMetrics = async (req, res) => {
 module.exports = {
   getUsers,
   toggleUserActive,
-  getMetrics
+  getMetrics,
 };

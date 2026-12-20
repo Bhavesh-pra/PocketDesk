@@ -26,7 +26,7 @@ setConversations(prev =>
 prev.filter(chat => chat.sessionId !== sessionId)
 );
 
-}catch(err){
+}catch {
 console.log("Delete failed");
 }
 
@@ -68,7 +68,7 @@ useEffect(() => {
       const res = await API.get("/chat/list");
       setConversations(res.data);
 
-    } catch (err) {
+    } catch {
       console.log("Chat list load failed");
     }
 

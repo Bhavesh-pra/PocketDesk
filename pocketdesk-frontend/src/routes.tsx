@@ -1,31 +1,33 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import ProtectedRoute from "./components/ProtectedRoute";
 
-import Landing from "./pages/Landing";
-import About from "./pages/About";
-import Features from "./pages/Features";
+const Landing = lazy(() => import("./pages/Landing"));
+const About = lazy(() => import("./pages/About"));
+const Features = lazy(() => import("./pages/Features"));
 import Contact from "./pages/Contact";
-import ComingSoon from "./pages/ComingSoon";
+const ComingSoon = lazy(() => import("./pages/ComingSoon"));
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 
 import ImagesPage from "./pages/ImagesPage";
-import VideosPage from "./pages/VideosPage";
+const VideosPage = lazy(() => import("./pages/VideosPage"));
 import TodoPage from "./pages/TodoPage";
 
 import AppLayout from "./layout/AppLayout";
-import Home from "./pages/Home";
-import Chat from "./pages/Chat";
+const Home = lazy(() => import("./pages/Home"));
+const Chat = lazy(() => import("./pages/Chat"));
 import PdfPage from "./pages/PdfPage";
 import AlbumPage from "./pages/AlbumPage";
 import AdminRoute from "./components/AdminRoute";
-import AdminDashboard from "./pages/AdminDashboard";
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
 
 export default function AppRoutes() {
   return (
     <BrowserRouter>
+      <Suspense fallback={<div role="status" className="p-6 text-neutral-400">Loading…</div>}>
       <Routes>
 
         {/* Public Routes */}
@@ -58,6 +60,7 @@ export default function AppRoutes() {
         </Route>
 
       </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

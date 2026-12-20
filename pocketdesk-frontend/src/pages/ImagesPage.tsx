@@ -50,7 +50,7 @@ export default function ImagesPage() {
     }
   };
 
-  const deleteAlbum = async (id: string, _name: string) => {
+  const deleteAlbum = async (id: string) => {
 
     try {
       await API.delete(`/albums/${id}`);
@@ -139,7 +139,7 @@ export default function ImagesPage() {
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          deleteAlbum(album._id, album.name);
+                          deleteAlbum(album._id);
                           setConfirmingDelete(null);
                         }}
                         className="px-2 py-1 text-[10px] bg-red-600 hover:bg-red-700 text-white rounded transition-colors font-semibold"

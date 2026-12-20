@@ -1,7 +1,7 @@
 """
 Integration tests for the PDF processing API.
 
-Tests use PyMuPDF to programmatically generate test PDFs so there are no
+Tests use PDFium to programmatically generate test PDFs so there are no
 external fixture dependencies.  All PDFs are created in-memory or in
 temporary files and cleaned up automatically.
 
@@ -23,76 +23,8 @@ from app.main import app
 from app.services.ocr_service import is_tesseract_available
 
 # ---------------------------------------------------------------------------
-# Helpers — synthetic PDF generators (pypdfium2 + Pillow)
-# ---------------------------------------------------------------------------
+from tests.pdf_samples import _make_text_pdf, _make_image_pdf, _make_mixed_pdf
 
-def _make_page_bytes(text: str) -> bytes:
-    stream_content = f"BT /F1 12 Tf 72 712 Td ({text}) Tj ET\n"
-    stream_bytes = stream_content.encode("utf-8")
-    return (
-        f"%PDF-1.4\n"
-        f"1 0 obj <</Type /Catalog /Pages 2 0 R>> endobj\n"
-        f"2 0 obj <</Type /Pages /Kids [3 0 R] /Count 1>> endobj\n"
-        f"3 0 obj <</Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources <</Font <</F1 5 0 R>>>>>> endobj\n"
-        f"4 0 obj <</Length {len(stream_bytes)}>> stream\n"
-        f"{stream_content}"
-        f"endstream\n"
-        f"endobj\n"
-        f"5 0 obj <</Type /Font /Subtype /Type1 /BaseFont /Helvetica>> endobj\n"
-        f"xref\n0 6\n0000000000 65535 f \n"
-        f"trailer <</Size 6 /Root 1 0 R>>\n"
-        f"startxref\n0\n%%EOF"
-    ).encode("utf-8")
-
-
-def _make_text_pdf(pages: int = 5, chars_per_page: int = 200) -> bytes:
-    """Create a PDF with native (embedded) text on every page."""
-    doc = pdfium.PdfDocument.new()
-    for i in range(pages):
-        text = f"Page {i + 1}. " + ("Lorem ipsum dolor sit amet. " * (chars_per_page // 28))
-        page_pdf = pdfium.PdfDocument(_make_page_bytes(text))
-        doc.import_pages(page_pdf)
-        page_pdf.close()
-    buf = io.BytesIO()
-    doc.save(buf)
-    doc.close()
-    return buf.getvalue()
-
-
-def _make_image_pdf(pages: int = 2) -> bytes:
-    """Create a PDF where each page is a rasterised image of text."""
-    images = []
-    for i in range(pages):
-        img = Image.new("RGB", (612, 792), color=(255, 255, 255))
-        d = ImageDraw.Draw(img)
-        d.text((72, 200), f"Scanned page {i + 1}: This text should only be recoverable via OCR.", fill=(0, 0, 0))
-        images.append(img)
-    buf = io.BytesIO()
-    images[0].save(buf, format="PDF", save_all=True, append_images=images[1:])
-    return buf.getvalue()
-
-
-def _make_mixed_pdf(text_pages: int = 3, image_pages: int = 2) -> bytes:
-    """Create a PDF with a mix of native-text pages and image-only pages."""
-    doc = pdfium.PdfDocument.new()
-    for i in range(text_pages):
-        text = f"Native text page {i + 1}. " + ("The quick brown fox jumps over the lazy dog. " * 6)
-        page_pdf = pdfium.PdfDocument(_make_page_bytes(text))
-        doc.import_pages(page_pdf)
-        page_pdf.close()
-
-    img_bytes = _make_image_pdf(image_pages)
-    img_pdf = pdfium.PdfDocument(img_bytes)
-    doc.import_pages(img_pdf)
-    img_pdf.close()
-
-    buf = io.BytesIO()
-    doc.save(buf)
-    doc.close()
-    return buf.getvalue()
-
-
-# ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
 
@@ -359,3 +291,61 @@ async def test_health(client):
     assert "tesseract_available" in data
     assert "pymupdf_version" in data
 
+
+
+@pytest.mark.anyio
+async def test_size_limit(client, monkeypatch):
+    monkeypatch.setattr("app.api.pdf.MAX_UPLOAD_BYTES", 6)
+    response = await client.post("/process/pdf", headers=AUTH_HEADERS,
+                                 files={"file": ("test.pdf", b"%PDF-123", "application/pdf")})
+    assert response.status_code == 413
+    assert not response.json()["success"]
+
+
+@pytest.mark.anyio
+async def test_page_limit(client, monkeypatch):
+    monkeypatch.setattr("app.services.pdf_processor.MAX_PAGES", 1)
+    response = await client.post("/process/pdf", headers=AUTH_HEADERS,
+                                 files={"file": ("test.pdf", _make_text_pdf(2), "application/pdf")})
+    assert response.status_code == 400
+    assert "page limit" in response.json()["details"]
+
+
+@pytest.mark.anyio
+async def test_ocr_timeout_surfaces_as_failure(client, monkeypatch):
+    from app.services import ocr_service
+
+    class SlowTesseract:
+        @staticmethod
+        def image_to_string(image, lang, timeout):
+            assert lang == "eng"
+            assert timeout == 30
+            raise RuntimeError("OCR timeout")
+
+    monkeypatch.setattr(ocr_service, "_pytesseract", SlowTesseract)
+    monkeypatch.setattr(ocr_service, "_tesseract_available", True)
+    response = await client.post("/process/pdf", headers=AUTH_HEADERS,
+                                 files={"file": ("scan.pdf", _make_image_pdf(1), "application/pdf")})
+    assert response.status_code == 500
+    assert response.json()["success"] is False
+
+
+def test_cancelled_document_stops_before_next_page(tmp_path):
+    from threading import Event
+    from app.services.pdf_processor import process_pdf
+
+    path = tmp_path / "cancelled.pdf"
+    path.write_bytes(_make_text_pdf(2))
+    cancelled = Event()
+    cancelled.set()
+    with pytest.raises(InterruptedError):
+        process_pdf(str(path), cancelled)
+
+
+@pytest.mark.anyio
+async def test_multipart_body_limit(client, monkeypatch):
+    monkeypatch.setattr("app.main.MAX_UPLOAD_BYTES", 1024)
+    response = await client.post("/process/pdf", headers=AUTH_HEADERS,
+                                 files={"file": ("file.pdf", b"%PDF-" + b"x" * 70000, "application/pdf")})
+    assert response.status_code == 413
+    assert response.json()["success"] is False

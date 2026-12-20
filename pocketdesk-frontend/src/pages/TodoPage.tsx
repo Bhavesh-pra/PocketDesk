@@ -25,7 +25,7 @@ export default function TodoPage() {
   useEffect(() => {
     const interval = setInterval(() => {
       setNow(new Date());
-    }, 60000);
+    }, 1000);
     return () => clearInterval(interval);
   }, []);
 
@@ -61,7 +61,7 @@ export default function TodoPage() {
 
       await API.post("/todo/create", {
         text,
-        scheduledTime,
+        scheduledTime: new Date(scheduledTime).toISOString(),
         priority,
       });
 
@@ -71,8 +71,8 @@ export default function TodoPage() {
       setPriority("medium");
 
       loadTodos();
-    } catch (err) {
-      console.error("Create failed:", err);
+    } catch {
+      console.error("Create failed:");
     }
   };
 
@@ -315,6 +315,7 @@ function TodoItem({
   const timeText =
     diff <= 0
       ? "Overdue"
+      : diff < 60000 ? "Due in " + Math.ceil(diff / 1000) + "s"
       : diff < 3600000
       ? `Due in ${Math.floor(diff / 60000)}m`
       : `Due in ${Math.floor(diff / 3600000)}h`;

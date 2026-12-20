@@ -1,13 +1,13 @@
 const ffmpeg = require("fluent-ffmpeg");
-const path = require("path");
 
 const extractAudio = (videoPath) => {
   return new Promise((resolve, reject) => {
+    const audioPath = videoPath.replace(/\.[^/.]+$/, "") + ".mp3";
 
-    const audioPath =
-      videoPath.replace(/\.[^/.]+$/, "") + ".mp3";
-
-    ffmpeg(videoPath)
+    ffmpeg(videoPath, { timeout: 120 })
+      .inputOptions(["-protocol_whitelist file,pipe"])
+      .outputOptions(["-fs 24500000"])
+      .audioBitrate("96k")
       .noVideo()
       .audioCodec("libmp3lame")
       .save(audioPath)

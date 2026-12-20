@@ -1,107 +1,29 @@
 const express = require("express");
 const router = express.Router();
 
-const { askQuestion, getConversationHistory, getChatList, deleteChat } =
-require("../controllers/chatController");
+const {
+  askQuestion,
+  getConversationHistory,
+  getChatList,
+  deleteChat,
+} = require("../controllers/chatController");
 
-const authMiddleware =
-require("../middleware/authMiddleware");
+const authMiddleware = require("../middleware/authMiddleware");
 
-const { chatImage } =
-require("../controllers/chatImageController");
-
-const { chatPdf } =
-require("../controllers/chatPdfController");
+const { upload: receive } = require("../middleware/upload");
 
 const { validateChat } = require("../middleware/validationMiddleware");
+const { enqueue } = require("../services/assets");
+router.post("/ask", authMiddleware, validateChat, askQuestion);
 
-const multer = require("multer");
-const path = require("path");
-const fs = require("fs");
+router.get("/history/:sessionId", authMiddleware, getConversationHistory);
 
-// Ensure upload directory exists
-const uploadDir = "uploads/chatImages/";
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
+router.get("/list", authMiddleware, getChatList);
 
-const storage =
-multer.diskStorage({
+router.post("/image", authMiddleware, receive("image", enqueue("chatImage")));
 
-destination:(req,file,cb)=>{
+router.delete("/:sessionId", authMiddleware, deleteChat);
 
-cb(null,"uploads/chatImages/");
-
-},
-
-filename:(req,file,cb)=>{
-
-cb(null,
-Date.now()+"-"+file.originalname.replace(/[^a-zA-Z0-9.-]/g, "_")
-);
-
-}
-
-});
-
-const upload = multer({
-  storage,
-  limits: { fileSize: 50 * 1024 * 1024 },
-  fileFilter: (req, file, cb) => {
-    if (file.fieldname === "image") {
-      if (!file.mimetype.startsWith("image/")) {
-        return cb(new Error("Only image files are allowed"), false);
-      }
-    }
-    if (file.fieldname === "pdf") {
-      const ext = path.extname(file.originalname).toLowerCase();
-      if (ext !== ".pdf") {
-        return cb(new Error("Only PDF files are allowed"), false);
-      }
-    }
-    cb(null, true);
-  }
-});
-
-
-
-router.post(
-"/ask",
-authMiddleware,
-validateChat,
-askQuestion
-);
-
-router.get(
-"/history/:sessionId",
-authMiddleware,
-getConversationHistory
-);
-
-router.get(
-"/list",
-authMiddleware,
-getChatList
-);
-
-router.post(
-"/image",
-authMiddleware,
-upload.single("image"),
-chatImage
-);
-
-router.delete(
-"/:sessionId",
-authMiddleware,
-deleteChat
-);
-
-router.post(
-"/pdf",
-authMiddleware,
-upload.single("pdf"),
-chatPdf
-);
+router.post("/pdf", authMiddleware, receive("pdf", enqueue("pdf")));
 
 module.exports = router;

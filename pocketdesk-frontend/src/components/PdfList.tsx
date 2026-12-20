@@ -1,13 +1,7 @@
 import { useEffect, useState } from "react";
 import API from "../services/api";
 
-interface Pdf {
-  _id: string;
-  fileName: string;
-  filePath: string;
-  uploadedAt?: string;
-}
-
+import type { Pdf } from "../types/api";
 interface Props {
   refresh: boolean;
 }
@@ -16,30 +10,45 @@ export default function PdfList({ refresh }: Props) {
   const [pdfs, setPdfs] = useState<Pdf[]>([]);
   const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
 
-  useEffect(() => { fetchPdfs(); }, [refresh]);
-
-  const fetchPdfs = async () => {
-    try {
-      const res = await API.get("/pdf/all");
-      setPdfs(res.data);
-    } catch (err) {
-      console.log("PDF fetch failed", err);
+  const [revision, reload] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer: number;
+    async function poll() {
+      try {
+        const { data } = await API.get<Pdf[]>("/pdf/all", { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        setPdfs(old => JSON.stringify(old) === JSON.stringify(data) ? old : data);
+        if (data.some(pdf => ["processing","queued"].includes(pdf.processingStatus || ""))) {
+          timer = window.setTimeout(poll, 5000);
+        }
+      } catch {
+        if (!controller.signal.aborted) timer = window.setTimeout(poll, 30000);
+      }
     }
-  };
+    void poll();
+    return () => { controller.abort(); window.clearTimeout(timer); };
+  }, [refresh, revision]);
 
   const handleDelete = async (id: string) => {
     try {
       await API.delete(`/pdf/${id}`);
-      fetchPdfs();
-    } catch (err) {
-      console.error("Delete failed", err);
+      reload(value => value + 1);
+    } catch {
+      window.alert("Delete failed");
     }
   };
 
-  const openPdf = (filePath: string) => {
-    const cleanPath = filePath.replace(/\\/g, "/");
-    const base = API.defaults.baseURL?.replace("/api", "") || "";
-    window.open(`${base}/${cleanPath}`, "_blank");
+  const openPdf = async (id: string) => {
+    const tab = window.open("about:blank", "_blank");
+    if (tab) tab.opener = null;
+    try {
+      const { data } = await API.get("/files/pdf/" + id, { params: { format: "json" } });
+      (tab || window).location.replace(data.url);
+    } catch {
+      tab?.close();
+      window.alert("Could not open this PDF.");
+    }
   };
 
   if (pdfs.length === 0) {
@@ -70,14 +79,20 @@ export default function PdfList({ refresh }: Props) {
             </div>
             <div className="min-w-0">
               <button
-                onClick={() => openPdf(pdf.filePath)}
-                className="text-sm text-neutral-200 hover:text-blue-400 truncate block max-w-xs text-left transition-colors"
+                onClick={() => pdf.processingStatus === "completed" && openPdf(pdf._id)}
+                disabled={pdf.processingStatus !== "completed"}
+                className="text-sm text-neutral-200 hover:text-blue-400 disabled:hover:text-neutral-200 disabled:cursor-wait truncate block max-w-xs text-left transition-colors"
               >
                 {pdf.fileName}
               </button>
               {pdf.uploadedAt && (
                 <p className="text-xs text-neutral-600">
                   {new Date(pdf.uploadedAt).toLocaleDateString()}
+                </p>
+              )}
+              {pdf.processingStatus && pdf.processingStatus !== "completed" && (
+                <p className={`text-xs mt-1 ${pdf.processingStatus === "failed" ? "text-red-400" : "text-amber-400"}`}>
+                  {pdf.processingStatus === "failed" ? `Indexing failed${pdf.processingError ? `: ${pdf.processingError}` : ""}` : `Indexing ${pdf.processingStatus}...`}
                 </p>
               )}
             </div>

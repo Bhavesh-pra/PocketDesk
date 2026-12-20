@@ -1,9 +1,8 @@
+const escapeHtml = require("../services/escapeHtml");
 const express = require("express");
 const router = express.Router();
 const { Resend } = require("resend");
 const { validateContact, errorResponse } = require("../middleware/validationMiddleware");
-
-const resend = new Resend(process.env.RESEND_API_KEY);
 
 router.post("/", validateContact, async (req, res) => {
   try {
@@ -11,22 +10,23 @@ router.post("/", validateContact, async (req, res) => {
 
     const htmlMessage = `
       <h3>New Contact Form Submission</h3>
-      <p><b>Name:</b> ${name}</p>
-      <p><b>Email:</b> ${email}</p>
-      <p><b>Message:</b><br/>${message}</p>
+      <p><b>Name:</b> ${escapeHtml(name)}</p>
+      <p><b>Email:</b> ${escapeHtml(email)}</p>
+      <p><b>Message:</b><br/>${escapeHtml(message)}</p>
     `;
 
-    await resend.emails.send({
-      from: "PocketDesk Contact <onboarding@resend.dev>",
-      to: process.env.CONTACT_EMAIL || "pocketdesk3@gmail.com",
+    const { error } = await new Resend(process.env.RESEND_API_KEY).emails.send({
+      from: process.env.RESEND_FROM || "PocketDesk Contact <onboarding@resend.dev>",
+      to: process.env.CONTACT_EMAIL,
       subject: "New Contact Message",
-      reply_to: email,
-      html: htmlMessage
+      replyTo: email,
+      html: htmlMessage,
     });
 
+    if (error) throw new Error("Delivery failed");
     res.status(200).json({ message: "Contact message sent successfully" });
   } catch (error) {
-    console.error("Contact form error: ", error);
+    console.error("Contact form error: ");
     errorResponse(res, 500, "Failed to send message");
   }
 });

@@ -1,14 +1,17 @@
 const axios = require("axios");
 const OpenAI = require("openai");
-require("dotenv").config();
+const { createInterface } = require("node:readline");
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY
-});
+let client;
+const openai = () =>
+  (client ??= new OpenAI({
+    apiKey: process.env.OPENAI_API_KEY,
+    timeout: 45000,
+    maxRetries: 2,
+  }));
 
 const askAI = async (context, question, stream = false) => {
-
-  const provider = process.env.AI_PROVIDER;
+  const provider = process.env.AI_PROVIDER || "openai";
 
   const prompt = `
 You are PocketDesk AI, an advanced academic study assistant.
@@ -76,45 +79,59 @@ ANSWER
 
   // ===== OPENAI MODE =====
   if (provider === "openai") {
-
-    const completion = await openai.chat.completions.create({
-  model: "gpt-4o-mini",
-  messages: [
-    { role: "system", content: "You are an AI study assistant." },
-    { role: "user", content: prompt }
-  ],
-  temperature: 0.6,
-  max_tokens: 1200,
-  stream: stream
-});
+    const completion = await openai().chat.completions.create({
+      model: process.env.OPENAI_CHAT_MODEL || "gpt-4o-mini",
+      messages: [
+        { role: "system", content: "You are an AI study assistant." },
+        { role: "user", content: prompt },
+      ],
+      temperature: 0.6,
+      max_tokens: 1200,
+      stream: stream,
+    });
 
     if (stream) {
-  return completion;   // return stream iterator
-}
+      return completion; // return stream iterator
+    }
 
-return completion.choices[0].message.content;
+    return completion.choices[0].message.content;
   }
 
   // ===== OLLAMA MODE =====
   else {
-
+    const ollamaBaseUrl = process.env.OLLAMA_BASE_URL || "http://localhost:11434";
     const response = await axios.post(
-      "http://localhost:11434/api/generate",
+      `${ollamaBaseUrl.replace(/\/$/, "")}/api/generate`,
       {
-        model: "tinyllama",
+        model: process.env.OLLAMA_MODEL || "tinyllama",
         prompt: prompt,
-        stream: false,
+        stream,
 
         options: {
           num_predict: 450,
           temperature: 0.6,
           top_p: 0.9,
-          stop: ["<end>"]
-        }
-      }
+          stop: ["<end>"],
+        },
+      },
+      { timeout: 45000, responseType: stream ? "stream" : "json" }
     );
 
-    return response.data.response;
+    if (!stream) return response.data.response;
+    return (async function* () {
+      const lines = createInterface({ input: response.data, crlfDelay: Infinity });
+      try {
+        for await (const line of lines) {
+          if (!line.trim()) continue;
+          const item = JSON.parse(line);
+          if (item.error) throw new Error("Ollama generation failed");
+          yield { choices: [{ delta: { content: item.response } }] };
+        }
+      } finally {
+        lines.close();
+        response.data.destroy();
+      }
+    })();
   }
 };
 

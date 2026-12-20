@@ -33,4 +33,6 @@ __pycache__/
 .pytest_cache/
 venv/
 python-processor/venv/
-python-processor/.env
+python-processor/.env
+/tmp/
+/output/

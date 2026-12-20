@@ -57,7 +57,7 @@ def ocr_page(page: pdfium.PdfPage) -> str:
         page: An open pypdfium2 PdfPage object.
 
     Returns:
-        The recognised text, or an empty string on failure.
+        The recognised text.
 
     Raises:
         RuntimeError: If Tesseract is not available.
@@ -74,16 +74,17 @@ def ocr_page(page: pdfium.PdfPage) -> str:
         # Render at configured DPI.
         # PDFium scale factor: scale = target_dpi / 72
         scale = OCR_DPI / 72.0
+        width, height = page.get_size()
+        if width * height * scale ** 2 > 25_000_000:
+            raise ValueError("Page exceeds OCR pixel limit")
         bitmap = page.render(scale=scale, rotation=0)
 
         # Convert PDFium bitmap → PIL Image (in-memory, no disk I/O)
         img = bitmap.to_pil()
 
-        # Free the PDFium bitmap immediately — we only need the PIL Image now
-        bitmap.close()
-        bitmap = None
+        # Keep the backing bitmap alive while Pillow reads its pixels.
 
-        text: str = _pytesseract.image_to_string(img, lang="eng")
+        text: str = _pytesseract.image_to_string(img, lang="eng", timeout=30)
 
         # Free the PIL Image
         img.close()
@@ -93,7 +94,7 @@ def ocr_page(page: pdfium.PdfPage) -> str:
 
     except Exception:
         logger.exception("OCR failed for page (pypdfium2 + Tesseract)")
-        return ""
+        raise
     finally:
         # Defensive cleanup in case of early exit
         if bitmap is not None:

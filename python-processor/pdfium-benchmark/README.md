@@ -1,15 +1,6 @@
 # PocketDesk — PDFium Benchmark Processor
 
-## Purpose
-
-This is an **isolated benchmark implementation** of a PDF text extraction
-service using **pypdfium2 / PDFium** as an alternative to the existing
-Step 1 **PyMuPDF** implementation.
-
-It exists solely for A/B comparison.  It does **not** replace the
-existing production service at `python-processor/app/`.
-
----
+The CLI runs the production PDFium processor in ../app/services. It accepts a local PDF and reports page counts, OCR timings and extraction diagnostics. Run the commands below from the pdfium-benchmark directory.
 
 ## Architecture
 
@@ -17,19 +8,19 @@ existing production service at `python-processor/app/`.
 PDF File
  │
  ▼
-pdfium_extractor.open_pdf()          ← Open PDF via PDFium
+pdf_extractor.open_pdf()          ← Open PDF via PDFium
  │
  ▼
 For each page:
  │
- ├─ pdfium_extractor.extract_page_text()   ← Native text via PDFium
+ ├─ pdf_extractor.extract_page_text()   ← Native text via PDFium
  │   │
  │   ▼
  │   len(text.strip()) >= MIN_NATIVE_TEXT_CHARS ?
  │   │
  │   ├── YES → use native text
  │   │
- │   └── NO  → pdfium_ocr.ocr_page()
+ │   └── NO  → ocr_service.ocr_page()
  │              │
  │              ├── PDFium render (scale = DPI / 72)
  │              ├── bitmap → PIL Image
@@ -59,9 +50,9 @@ This matches the Step 1 (PyMuPDF) implementation exactly.
 | File                   | Purpose                                       |
 |------------------------|-----------------------------------------------|
 | `config.py`            | Environment-configurable settings             |
-| `pdfium_extractor.py`  | PDF open/validate + native text extraction     |
-| `pdfium_ocr.py`        | Page rendering (PDFium) + OCR (Tesseract)     |
-| `pdfium_processor.py`  | Orchestrator — page-level decision + assembly |
+| `pdf_extractor.py`  | PDF open/validate + native text extraction     |
+| `ocr_service.py`        | Page rendering (PDFium) + OCR (Tesseract)     |
+| `pdf_processor.py`  | Orchestrator — page-level decision + assembly |
 | `cli.py`               | CLI entry point for benchmarking              |
 | `requirements.txt`     | Pinned Python dependencies                    |
 | `Dockerfile`           | Linux Docker image definition                 |
@@ -148,7 +139,7 @@ python cli.py /path/to/test.pdf --verbose
 cd python-processor/pdfium-benchmark
 
 # Build the image
-docker build -t pdfium-benchmark .
+docker build -f Dockerfile -t pdfium-benchmark ..
 
 # Process a PDF (mount the file into the container)
 docker run --rm -v /host/path/test.pdf:/data/test.pdf pdfium-benchmark /data/test.pdf
@@ -262,13 +253,6 @@ On failure:
 
 ---
 
-## Testing Status
+## Verification
 
-> **Independent benchmark/testing has NOT been performed by this
-> implementation task.**
-
-This implementation was created by Antigravity.  Independent verification
-and benchmarking will be performed separately by Codex.
-
-Do not treat the existence of this code as proof of correctness or
-performance.
+Run the processor test suite with python -m pytest from the python-processor directory. Run python tests/benchmark.py for synthetic samples. The CLI accepts an existing PDF and reports timings for that file.

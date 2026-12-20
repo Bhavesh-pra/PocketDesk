@@ -1,87 +1,39 @@
-const { getCachedEmbedding } =
-require("./vectorCacheService");
+const { getCachedEmbedding } = require("./vectorCacheService");
+const sources = ["pdf", "note", "image", "video"].map((name) => require("../models/" + name));
 
-const { getUserChunks } =
-require("./chunkCacheService");
-
-
-const cosineSimilarity = (vecA, vecB) => {
-
-if (!vecA?.length || !vecB?.length) {
-  return 0;
+function cosineSimilarity(a, b) {
+  if (!a?.length || a.length !== b?.length) return 0;
+  let dot = 0,
+    x = 0,
+    y = 0;
+  for (let i = 0; i < a.length; ++i) {
+    dot += a[i] * b[i];
+    x += a[i] ** 2;
+    y += b[i] ** 2;
+  }
+  const score = dot / (Math.sqrt(x) * Math.sqrt(y));
+  return Number.isFinite(score) ? score : 0;
 }
 
-let dot = 0;
-let normA = 0;
-let normB = 0;
-
-for (let i = 0; i < vecA.length; i++) {
-
-dot += vecA[i]*vecB[i];
-normA += vecA[i]*vecA[i];
-normB += vecB[i]*vecB[i];
-
+async function semanticSearch(question, userId, topK = 3) {
+  const results = [];
+  let vector;
+  for (const Model of sources) {
+    const cursor = Model.find({ userId, "chunks.0": { $exists: true } })
+      .select("chunks")
+      .lean()
+      .cursor({ batchSize: 2 });
+    for await (const doc of cursor) {
+      vector ??= await getCachedEmbedding(question);
+      for (const [chunkIndex, { text, embedding, sourceName, sourceType }] of doc.chunks.entries()) {
+        const score = cosineSimilarity(vector, embedding);
+        if (score <= 0.2) continue;
+        results.push({ text, score, sourceName, sourceType, sourceId: doc._id, chunkIndex });
+        results.sort((a, b) => b.score - a.score);
+        if (results.length > topK) results.pop();
+      }
+    }
+  }
+  return results;
 }
-
-return dot /
-(Math.sqrt(normA)*Math.sqrt(normB));
-
-};
-
-
-const semanticSearch =
-async (question,userId,topK=3)=>{
-
-
-// Embedding
-
-const questionEmbedding =
-await getCachedEmbedding(question);
-
-
-// Get user chunks
-
-const allChunks =
-getUserChunks(userId);
-
-
-let results = [];
-
-
-allChunks.forEach(chunk=>{
-
-const similarity =
-cosineSimilarity(
-questionEmbedding,
-chunk.embedding
-);
-
-results.push({
-
-text: chunk.text,
-score: similarity,
-sourceType: chunk.sourceType,
-sourceName: chunk.sourceName
-
-});
-
-});
-
-
-results.sort((a,b)=>b.score-a.score);
-
-const filtered = results.filter(r => r.score > 0.2);
-
-if (filtered.length === 0) {
-  return results.slice(0, topK); // fallback
-}
-
-return filtered.slice(0, topK);
-};
-
-
-module.exports = {
-
-semanticSearch
-
-};
+module.exports = { semanticSearch, cosineSimilarity };

@@ -20,7 +20,7 @@ python-processor/
 │       └── pdf.py            # Pydantic response models
 ├── tests/
 │   ├── test_api.py           # Integration tests
-│   └── test_benchmark.py     # Performance benchmarks
+│   └── benchmark.py     # Performance benchmarks
 ├── requirements.txt
 ├── Dockerfile
 ├── .env.example
@@ -158,10 +158,10 @@ All settings are configurable via environment variables:
 pytest tests/test_api.py -v
 
 # Run benchmarks (synthetic PDFs)
-python tests/test_benchmark.py
+python tests/benchmark.py
 
 # Benchmark a real PDF
-python tests/test_benchmark.py path/to/real.pdf
+python tests/benchmark.py path/to/real.pdf
 ```
 
 ## Processing Logic

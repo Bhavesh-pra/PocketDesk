@@ -1,12 +1,16 @@
 const { Queue } = require("bullmq");
-const redis = require("../config/redis");
+const { createRedisConnection } = require("../config/redis");
+const { queueDefaults } = require("../config/queue");
 
 // Only create the queue if Redis is available.
 let pdfQueue = null;
 
+const redis = createRedisConnection("queue:pdf-processing");
+
 if (redis) {
   pdfQueue = new Queue("pdf-processing", {
-    connection: redis
+    connection: redis,
+    defaultJobOptions: queueDefaults
   });
   console.log("[REDIS] pdfQueue initialized");
 }

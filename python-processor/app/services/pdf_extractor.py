@@ -46,7 +46,7 @@ def extract_page_text(page: pdfium.PdfPage) -> str:
         return text if text else ""
     except Exception:
         logger.exception("Native text extraction failed for page (pypdfium2)")
-        return ""
+        raise
     finally:
         if textpage is not None:
             try:

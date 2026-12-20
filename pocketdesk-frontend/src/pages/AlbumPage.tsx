@@ -1,4 +1,4 @@
-import { useEffect,useState } from "react";
+import { useCallback, useEffect,useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import API from "../services/api";
@@ -19,7 +19,7 @@ const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
 
 const navigate = useNavigate();
 
-const loadImages = async ()=>{
+const loadImages = useCallback(async ()=>{
 
 try{
 
@@ -27,15 +27,18 @@ const res = await API.get(`/images/list/${albumId}`);
 
 setImages(res.data);
 
-}catch(err){
+}catch {
 console.log("Failed loading images");
 }
 
-};
+}, [albumId]);
 
 useEffect(()=>{
-loadImages();
-},[]);
+const controller = new AbortController();
+API.get("/images/list/" + albumId, {signal:controller.signal})
+.then(({data}) => setImages(data)).catch(() => {});
+return () => controller.abort();
+},[albumId]);
 
 
 const uploadImage = async ()=>{
@@ -54,7 +57,7 @@ setFile(null);
 
 loadImages();
 
-}catch(err){
+}catch {
 console.log("Upload failed");
 }
 
@@ -62,11 +65,11 @@ console.log("Upload failed");
 
 
 
-const deleteImage = async (id: string, _name: string) => {
+const deleteImage = async (id: string) => {
   try {
     await API.delete(`/images/${id}`);
     loadImages();
-  } catch (err) {
+  } catch {
     console.log("Delete failed");
   }
 };
@@ -93,7 +96,7 @@ Album Images
 
 <input
 type="file"
-accept="image/*"
+accept="image/png,image/jpeg,image/webp"
 onChange={(e)=>setFile(e.target.files?.[0] || null)}
 />
 
@@ -119,7 +122,7 @@ className="border border-neutral-700 p-2"
 >
 
 <img
-src={`${API.defaults.baseURL?.replace("/api", "")}/${img.filePath}`}
+src={img.filePath}
 className="w-full"
 />
 
@@ -132,7 +135,7 @@ className="w-full"
     <div className="flex items-center gap-1 animate-in fade-in slide-in-from-right-1">
       <button
         onClick={() => {
-          deleteImage(img._id, img.fileName);
+          deleteImage(img._id);
           setConfirmingDelete(null);
         }}
         className="px-2 py-1 text-[10px] bg-red-600 hover:bg-red-700 text-white rounded transition-colors font-semibold"

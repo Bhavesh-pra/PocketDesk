@@ -1,6 +1,6 @@
 import { useState, useEffect, useContext } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { AuthContext } from "../context/AuthContext";
+import { AuthContext } from "../context/auth";
 import API from "../services/api";
 import { 
   Users, 
@@ -56,8 +56,8 @@ export default function AdminDashboard() {
       ]);
       setMetrics(metricsRes.data);
       setUsers(usersRes.data);
-    } catch (err) {
-      console.error("Dashboard fetch error:", err);
+    } catch {
+      console.error("Dashboard fetch error:");
     } finally {
       setLoading(false);
     }
@@ -67,8 +67,8 @@ export default function AdminDashboard() {
     try {
       await API.patch(`/admin/users/${userId}/toggle`);
       setUsers(users.map(u => u._id === userId ? { ...u, isActive: !u.isActive } : u));
-    } catch (err) {
-      console.error("Toggle error:", err);
+    } catch {
+      console.error("Toggle error:");
     }
   };
 

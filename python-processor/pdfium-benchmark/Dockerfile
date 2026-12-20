@@ -11,15 +11,13 @@ RUN apt-get update && \
 # ── Python dependencies ──────────────────────────────────────────────────
 WORKDIR /benchmark
 
-COPY requirements.txt .
+COPY pdfium-benchmark/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # ── Application code ─────────────────────────────────────────────────────
-COPY config.py .
-COPY pdfium_extractor.py .
-COPY pdfium_ocr.py .
-COPY pdfium_processor.py .
-COPY cli.py .
+COPY app/ app/
+COPY pdfium-benchmark/cli.py .
+USER 10001
 
 # ── Runtime ──────────────────────────────────────────────────────────────
 # Default configuration (override via docker run -e)

@@ -18,6 +18,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY app/ app/
 
 # ── Runtime ──────────────────────────────────────────────────────────────
+RUN useradd --system --create-home processor
+USER processor
 EXPOSE 8000
 
 # Default configuration (override via docker run -e or .env)
@@ -27,4 +29,4 @@ ENV MAX_UPLOAD_BYTES=52428800
 ENV HOST=0.0.0.0
 ENV PORT=8000
 
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

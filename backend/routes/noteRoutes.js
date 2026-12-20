@@ -2,29 +2,17 @@ const express = require("express");
 const router = express.Router();
 
 const authMiddleware = require("../middleware/authMiddleware");
-const multer = require("multer");
-
-const storage = multer.diskStorage({
- destination:(req,file,cb)=>{
-  cb(null,"uploads/notes");
- },
- filename:(req,file,cb)=>{
-  cb(null,Date.now()+"-"+file.originalname);
- }
+const { upload: receive } = require("../middleware/upload");
+const { validateObjectId: valid } = require("../middleware/validationMiddleware");
+const { enqueue, remove } = require("../services/assets");
+router.post("/upload", authMiddleware, receive("note", enqueue("note")));
+router.get("/list", authMiddleware, async (req, res) => {
+  const notes = await require("../models/note")
+    .find({ userId: req.userId })
+    .select("fileName size processingStatus createdAt")
+    .sort({ createdAt: -1 })
+    .lean();
+  res.json(notes);
 });
-
-const upload = multer({
-  storage,
-  limits: { fileSize: 50 * 1024 * 1024 }
-});
-
-const { uploadNote } = require("../controllers/noteController");
-
-router.post(
- "/upload",
- authMiddleware,
- upload.single("note"),
- uploadNote
-);
-
+router.delete("/:id", authMiddleware, valid("id"), remove("note"));
 module.exports = router;

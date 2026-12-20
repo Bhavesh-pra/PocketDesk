@@ -3,8 +3,9 @@ import { useParams } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { RefreshCw } from "lucide-react";
-import { AuthContext } from "../context/AuthContext";
-import API, { API_BASE_URL } from "../services/api";
+import { AuthContext } from "../context/auth";
+import { waitForJob, uploadError } from "../services/jobs";
+import API, { API_BASE_URL, getAccessToken, renewToken } from "../services/api";
 
 interface Message {
   role: "User" | "AI";
@@ -12,11 +13,13 @@ interface Message {
   image?: string;
 }
 
-interface ChatResponse {
-  answer: string;
+import type { ChatResponse } from "../types/api";
+export default function Chat() {
+  const { sessionId } = useParams();
+  return <ChatSession key={sessionId} />;
 }
 
-export default function Chat() {
+function ChatSession() {
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
@@ -27,6 +30,7 @@ export default function Chat() {
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [noteFile, setNoteFile] = useState<File | null>(null);
   const [showAttachMenu, setShowAttachMenu] = useState(false);
+  const [processing, setProcessing] = useState(false);
   const [uploadStatus, setUploadStatus] = useState<string | null>(null);
 
   const [error, setError] = useState<string | null>(null);
@@ -37,18 +41,28 @@ export default function Chat() {
   const email = context?.email ?? "";
   const avatarLetter = email ? email[0].toUpperCase() : "U";
 
+  const statusTimer = useRef<number | undefined>(undefined);
+  const attachment = useRef<AbortController | null>(null);
   // Load history
   useEffect(() => {
+    const history = new AbortController();
     const loadHistory = async () => {
       if (!sessionId) return;
       try {
-        const res = await API.get(`/chat/history/${sessionId}`);
+        const res = await API.get(`/chat/history/${sessionId}`, { signal: history.signal });
         setMessages(res.data);
       } catch {
         console.log("History load failed");
       }
     };
-    loadHistory();
+    void loadHistory();
+    return () => {
+      history.abort();
+      controllerRef.current?.abort();
+      attachment.current?.abort();
+      attachment.current = null;
+      clearTimeout(statusTimer.current);
+    };
   }, [sessionId]);
 
   // Auto-scroll
@@ -74,13 +88,12 @@ export default function Chat() {
     try {
       setLoading(true);
       const res = await API.post<ChatResponse>("/chat/ask?stream=false", {
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
         question: lastQuestion,
         sessionId,
       });
       setMessages((prev) => {
         const updated = [...prev];
-        if (updated[updated.length - 1].role === "AI") updated.pop();
+        if (updated[updated.length - 1]?.role === "AI") updated.pop();
         updated.push({ role: "AI", content: res.data.answer });
         return updated;
       });
@@ -97,39 +110,37 @@ export default function Chat() {
     setLoading(false);
   };
 
-  const handleNoteUpload = async (file: File) => {
+  const handleAttachment = async (file: File, type: "pdf" | "note") => {
+    attachment.current?.abort();
+    const controller = new AbortController();
+    attachment.current = controller;
+    setProcessing(true);
+    clearTimeout(statusTimer.current);
     try {
-      setUploadStatus("Uploading note…");
-      const formData = new FormData();
-      formData.append("note", file);
-      formData.append("sessionId", sessionId || "");
-      await API.post("/notes/upload", formData, { headers: { "Content-Type": "multipart/form-data" } });
-      setUploadStatus("✓ Note added to chat context");
-      setTimeout(() => setUploadStatus(null), 3000);
-    } catch {
-      setUploadStatus("✕ Note upload failed");
-      setTimeout(() => setUploadStatus(null), 3000);
-    }
-  };
-
-  const handlePdfUpload = async (file: File) => {
-    if (!file) return;
-    try {
-      setUploadStatus("Processing PDF… this may take a moment");
-      const formData = new FormData();
-      formData.append("pdf", file);
-      formData.append("sessionId", sessionId || "");
-      await API.post("/chat/pdf", formData, { headers: { "Content-Type": "multipart/form-data" } });
-      setUploadStatus("✓ PDF added to chat knowledge");
-      setTimeout(() => setUploadStatus(null), 3000);
-    } catch {
-      setUploadStatus("✕ PDF upload failed");
-      setTimeout(() => setUploadStatus(null), 3000);
+      setUploadStatus("Processing " + file.name + "…");
+      const form = new FormData();
+      form.append(type, file);
+      form.append("sessionId", sessionId || "");
+      const { data } = await API.post(type === "pdf" ? "/chat/pdf" : "/notes/upload", form, { signal: controller.signal });
+      await waitForJob(data.jobId, controller.signal);
+      setUploadStatus("✓ Added to chat knowledge");
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      setUploadStatus(uploadError(error));
+    } finally {
+      if (!controller.signal.aborted) {
+        setProcessing(false);
+        attachment.current = null;
+        statusTimer.current = window.setTimeout(() => setUploadStatus(null), 4000);
+      }
     }
   };
 
   const handleAsk = async () => {
-    if (!question.trim()) return;
+    if (!question.trim() || loading || attachment.current) return;
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    let placeholder = false;
     try {
       setLoading(true);
       setError(null);
@@ -149,8 +160,9 @@ export default function Chat() {
         formData.append("image", image);
         formData.append("question", question);
         formData.append("sessionId", sessionId || "");
-        const res = await API.post("/chat/image", formData, { headers: { "Content-Type": "multipart/form-data" } });
-        setMessages((prev) => [...prev, { role: "AI", content: res.data.answer }]);
+        const res = await API.post("/chat/image", formData, { signal: controller.signal });
+        const result = await waitForJob(res.data.jobId, controller.signal);
+        setMessages((prev) => [...prev, { role: "AI", content: result.answer }]);
         setImageFile(null);
         setPdfFile(null);
         setNoteFile(null);
@@ -158,20 +170,20 @@ export default function Chat() {
       }
 
       // STREAMING CHAT — uses native fetch() because Axios cannot stream in browser
-      controllerRef.current = new AbortController();
+      const token = getAccessToken();
 
-      const token = (await import("../services/api")).getAccessToken();
-
-      const response = await fetch(`${API_BASE_URL}/chat/ask`, {
+      const send = (token: string | null) => fetch(`${API_BASE_URL}/chat/ask`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ question, sessionId }),
-        signal: controllerRef.current.signal,
+        signal: controller.signal,
       });
 
+      let response = await send(token);
+      if (response.status === 401 && token) response = await send(await renewToken(token));
       if (!response.ok) {
         const errData = await response.json().catch(() => ({}));
         throw { response: { data: errData } };
@@ -182,6 +194,7 @@ export default function Chat() {
       let aiText = "";
       let buffer = "";
 
+      placeholder = true;
       setMessages((prev) => [...prev, { role: "AI", content: "" }]);
 
       const updateUI = () => {
@@ -196,21 +209,26 @@ export default function Chat() {
       };
 
       const interval = setInterval(updateUI, 50);
+      try {
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
       }
-      clearInterval(interval);
-      updateUI();
+      buffer += decoder.decode();
+      } finally {
+        clearInterval(interval);
+        updateUI();
+        reader.releaseLock();
+      }
 
     } catch (error) {
-      console.error("Chat failure:", error);
+      if (placeholder) setMessages(prev => prev.at(-1)?.role === "AI" && !prev.at(-1)?.content ? prev.slice(0,-1) : prev);
+      if (controller.signal.aborted) return;
       const err = error as { response?: { data?: { message?: string; error?: string } }; message?: string };
       setError(err.response?.data?.error || err.response?.data?.message || err.message || "Message failed. Please try again.");
-      setMessages((prev) => prev.slice(0, -1));
     } finally {
-      setLoading(false);
+      if (controllerRef.current === controller) setLoading(false);
     }
   };
 
@@ -428,7 +446,7 @@ export default function Chat() {
         ) : (
           <button
             onClick={handleAsk}
-            disabled={!question.trim()}
+            disabled={processing || !question.trim()}
             className="shrink-0 w-9 h-9 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-40 flex items-center justify-center transition"
           >
             <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -439,17 +457,17 @@ export default function Chat() {
       </div>
 
       {/* Hidden file inputs */}
-      <input id="imageInput" type="file" accept="image/*" hidden
+      <input id="imageInput" type="file" accept="image/png,image/jpeg,image/webp" hidden
         onChange={(e) => setImageFile(e.target.files?.[0] || null)} />
       <input id="pdfInput" type="file" accept=".pdf" hidden
         onChange={(e) => {
           const f = e.target.files?.[0];
-          if (f) { setPdfFile(f); handlePdfUpload(f); }
+          if (f) { setPdfFile(f); handleAttachment(f, "pdf"); }
         }} />
       <input id="noteInput" type="file" accept=".txt,.md" hidden
         onChange={(e) => {
           const f = e.target.files?.[0];
-          if (f) { setNoteFile(f); handleNoteUpload(f); }
+          if (f) { setNoteFile(f); handleAttachment(f, "note"); }
         }} />
 
 

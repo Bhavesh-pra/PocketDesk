@@ -11,32 +11,22 @@ const askQuestion = async (req, res) => {
   try {
     const { question, sessionId } = req.body;
 
-    if (!question) {
+    if (!question || (sessionId && typeof sessionId !== "string")) {
       return errorResponse(res, 400, "Question required");
     }
 
     const candidates = await semanticSearch(question, req.userId, 20);
     const topChunks = await rerankChunks(question, candidates);
 
+    const budget = Number(process.env.CHAT_CONTEXT_CHARS) || 8000;
     let documentContext = "";
-
-    if (topChunks.length > 0) {
-      documentContext = topChunks
-        .map((c, i) => `
-Source ${i + 1}
-Type: ${c.sourceType || "document"}
-Name: ${c.sourceName || "unknown"}
-
-Content:
-${c.text}
-`)
-        .join("\n\n")
-        .substring(0, 8000);
-    } else {
-      documentContext = `
-No highly relevant documents found.
-Use general knowledge if needed.
-`;
+    const sources = [];
+    for (const chunk of topChunks) {
+      const part = [chunk.sourceType, chunk.sourceName, chunk.text].join("\n") + "\n\n";
+      if (documentContext.length + part.length <= budget) {
+        documentContext += part;
+        sources.push({ sourceId: chunk.sourceId, chunkIndex: chunk.chunkIndex, sourceName: chunk.sourceName });
+      }
     }
 
     let conversation = null;
@@ -46,20 +36,30 @@ Use general knowledge if needed.
     if (sessionId) {
       conversation = await Conversation.findOne({
         sessionId,
-        userId: req.userId
+        userId: req.userId,
       });
 
       if (conversation) {
         historyText = conversation.messages
           .slice(-6)
-          .map(m => `${m.role}: ${m.content}`)
-          .join("\n");
-
-        if (conversation.lastPdfChunks && conversation.lastPdfChunks.length > 0) {
-          pdfContext = conversation.lastPdfChunks
-            .slice(0, 5)
-            .map(c => c.text)
-            .join("\n\n");
+          .map((m) => `${m.role}: ${m.content}`)
+          .join("\n")
+          .slice(-(Number(process.env.CHAT_HISTORY_CHARS) || 4000));
+      }
+      // Resolve current attachments from storage so deleted text cannot reappear.
+      const docs = await Promise.all(
+        ["pdf", "note"].map((name) =>
+          require("../models/" + name)
+            .findOne({ sessionId, userId: req.userId, "chunks.0": { $exists: true } })
+            .sort({ _id: -1 })
+            .select({ "chunks.text": 1 })
+            .lean()
+        )
+      );
+      for (const doc of docs) {
+        for (const chunk of doc?.chunks || []) {
+          if (pdfContext.length + chunk.text.length >= 4000) break;
+          pdfContext += chunk.text + "\n";
         }
       }
     }
@@ -81,7 +81,7 @@ ${documentContext}
     const aiResponse = await askAI(finalContext, question, isStream);
 
     if (!isStream) {
-      return res.json({ answer: aiResponse });
+      return res.json({ answer: aiResponse, sources });
     }
 
     res.setHeader("Content-Type", "text/plain");
@@ -92,31 +92,27 @@ ${documentContext}
     let fullAnswer = "";
 
     for await (const chunk of aiResponse) {
-      const token =
-        chunk?.choices?.[0]?.delta?.content ||
-        chunk?.choices?.[0]?.message?.content ||
-        "";
+      const token = chunk?.choices?.[0]?.delta?.content || chunk?.choices?.[0]?.message?.content || "";
 
+      if (res.destroyed) return;
       if (token) {
         fullAnswer += token;
         res.write(token);
       }
     }
 
-    if (!fullAnswer || fullAnswer.trim().length < 5) {
+    if (!fullAnswer || !fullAnswer.trim()) {
       const fallback = "Sorry, I couldn't generate a proper answer. Please try rephrasing.";
       fullAnswer = fallback;
       res.write(fallback);
     }
-
-    res.end();
 
     if (sessionId) {
       if (!conversation) {
         conversation = new Conversation({
           userId: req.userId,
           sessionId,
-          messages: []
+          messages: [],
         });
       }
 
@@ -128,9 +124,10 @@ ${documentContext}
       conversation.updatedAt = new Date();
       await conversation.save();
     }
-
+    res.end();
   } catch (err) {
-    console.error("ASK QUESTION ERROR:", err);
+    console.error("Chat generation or persistence failed");
+    if (res.headersSent) return res.destroy();
     errorResponse(res, 500, "AI Error");
   }
 };
@@ -139,7 +136,7 @@ const getConversationHistory = async (req, res) => {
   try {
     const conversation = await Conversation.findOne({
       sessionId: req.params.sessionId,
-      userId: req.userId
+      userId: req.userId,
     });
 
     if (!conversation) {
@@ -147,9 +144,10 @@ const getConversationHistory = async (req, res) => {
     }
 
     res.json(conversation.messages);
-
   } catch (err) {
-    console.error("History fetch error:", err);
+    console.error(
+      JSON.stringify({ event: "request.failed", requestId: req.requestId, type: err?.name })
+    );
     errorResponse(res, 500, "History fetch error");
   }
 };
@@ -158,13 +156,14 @@ const deleteChat = async (req, res) => {
   try {
     await Conversation.deleteOne({
       sessionId: req.params.sessionId,
-      userId: req.userId
+      userId: req.userId,
     });
 
     res.json({ message: "Chat deleted" });
-
   } catch (err) {
-    console.error("Delete chat error:", err);
+    console.error(
+      JSON.stringify({ event: "request.failed", requestId: req.requestId, type: err?.name })
+    );
     errorResponse(res, 500, "Delete failed");
   }
 };
@@ -172,20 +171,21 @@ const deleteChat = async (req, res) => {
 const getChatList = async (req, res) => {
   try {
     const conversations = await Conversation.find({
-      userId: req.userId
-    }).sort({ updatedAt: -1 });
+      userId: req.userId,
+    })
+      .select({ sessionId: 1, messages: { $slice: 1 } })
+      .sort({ updatedAt: -1 });
 
-    const formatted = conversations.map(c => ({
+    const formatted = conversations.map((c) => ({
       sessionId: c.sessionId,
-      title:
-        c.messages?.find(m => m.role === "User")?.content?.substring(0, 40)
-        || "New Chat"
+      title: c.messages?.find((m) => m.role === "User")?.content?.substring(0, 40) || "New Chat",
     }));
 
     res.json(formatted);
-
   } catch (err) {
-    console.error("Chat list error:", err);
+    console.error(
+      JSON.stringify({ event: "request.failed", requestId: req.requestId, type: err?.name })
+    );
     errorResponse(res, 500, "Chat list error");
   }
 };
@@ -194,5 +194,5 @@ module.exports = {
   askQuestion,
   getConversationHistory,
   getChatList,
-  deleteChat
+  deleteChat,
 };

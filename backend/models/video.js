@@ -4,9 +4,13 @@ const videoSchema = new mongoose.Schema({
   userId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: "User",
-    required: true
+    required: true,
   },
 
+  processingStatus: String,
+  processingAttempts: { type: Number, default: 0 },
+  processingStartedAt: Date,
+  processingError: String,
   fileName: String,
 
   filePath: String,
@@ -22,18 +26,18 @@ const videoSchema = new mongoose.Schema({
       text: String,
       embedding: [Number],
       sourceType: String,
-      sourceName: String
-    }
+      sourceName: String,
+    },
   ],
 
   size: {
     type: Number,
-    default: 0
+    default: 0,
   },
   createdAt: {
     type: Date,
-    default: Date.now
-  }
+    default: Date.now,
+  },
 });
 
 videoSchema.index({ userId: 1 });
