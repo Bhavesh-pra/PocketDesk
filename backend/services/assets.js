@@ -43,6 +43,7 @@ const enqueue = (type) => async (req, res) => {
   const id = new Types.ObjectId().toString();
   const fileKey = buildObjectKey(type);
   const Model = models[type];
+  let stored = false;
   try {
     await uploadObject({
       key: fileKey,
@@ -50,6 +51,7 @@ const enqueue = (type) => async (req, res) => {
       size: file.size,
       contentType: file.mimetype,
     });
+    stored = true;
     if (Model) {
       await Model.create({
         _id: id,
@@ -78,6 +80,9 @@ const enqueue = (type) => async (req, res) => {
     );
   } catch (error) {
     console.error(JSON.stringify({event: "upload.failed", requestId, type: error.name, code: error.code, status: error.$metadata?.httpStatusCode}));
+    if (!stored && ["EPROTO", "ENOTFOUND", "ERR_TLS_CERT_ALTNAME_INVALID"].includes(error.code)) {
+      return res.status(503).json({ error: "File storage connection unavailable", requestId });
+    }
     if (Model) await Model.deleteOne({ _id: id, userId });
     await cleanup(fileKey);
     throw error;
@@ -103,8 +108,20 @@ const remove = (type) => async (req, res) => {
 
 async function status(req, res) {
   const job = await queue?.getJob(req.params.id);
-  if (!job || job.data.userId !== req.userId) return res.status(404).json({ error: "Job unavailable" });
   res.set("Cache-Control", "private, no-store");
+  if (!job) {
+    // Redis can lose the job before the UI finishes polling. Only expose
+    // persistent status for files belonging to this authenticated account.
+    for (const Model of Object.values(models)) {
+      const asset = await Model.findOne({ _id: req.params.id, userId: req.userId })
+        .select("processingStatus").lean();
+      if (asset?.processingStatus) {
+        const states = { queued: "waiting", processing: "active", failed: "failed", completed: "completed" };
+        return res.json({ state: states[asset.processingStatus] || "unknown" });
+      }
+    }
+  }
+  if (!job || job.data.userId !== req.userId) return res.status(404).json({ error: "Job unavailable" });
   const state = await job.getState();
   if (state === "completed" && !job.returnvalue) {
     const completed = await queue.getJob(req.params.id);

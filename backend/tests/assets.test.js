@@ -23,7 +23,7 @@ const job = {
   attemptsStarted: 1,
   opts: { attempts: 3 },
 };
-const res = { status: jest.fn().mockReturnThis(), json: jest.fn() };
+const res = { set: jest.fn(), status: jest.fn().mockReturnThis(), json: jest.fn() };
 afterEach(() => jest.restoreAllMocks());
 
 test("rejects a foreign album before uploading", async () => {
@@ -74,4 +74,20 @@ test("a missing chat image returns a client error before storage", async () => {
   await enqueue("chatImage")({userId:"owner", body:{question:"question"}},res);
   expect(res.status).toHaveBeenCalledWith(400);
   expect(storage.uploadObject).not.toHaveBeenCalled();
+});
+
+test("a Redis reset preserves the owner's completed job status", async () => {
+  queue.getJob.mockResolvedValue(null);
+  jest.spyOn(pdf, "findOne").mockReturnValue({
+    select: () => ({ lean: async () => ({ processingStatus: "completed" }) }),
+  });
+  await status({ params: { id: "abc" }, userId: "owner" }, res);
+  expect(pdf.findOne).toHaveBeenCalledWith({ _id: "abc", userId: "owner" });
+  expect(res.json).toHaveBeenCalledWith({ state: "completed" });
+});
+
+test("recovery counts attempts made before Redis restarted", async () => {
+  jest.spyOn(pdf, "updateOne").mockResolvedValue({ matchedCount: 1 });
+  await expect(processAsset({ ...job, data: { ...job.data, attemptOffset: 3 } })).rejects.toThrow("Attempt limit");
+  expect(storage.downloadObject).not.toHaveBeenCalled();
 });
