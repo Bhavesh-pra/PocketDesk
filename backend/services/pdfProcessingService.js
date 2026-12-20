@@ -29,7 +29,12 @@ async function chatImage(data, last) {
   const { userId, sessionId, question, fileKey } = data;
   let complete = false;
   try {
-    const text = await withFile(fileKey, "image", extractTextFromImage);
+    const text = await withFile(fileKey, "image", async (file) => {
+      if (!data.ocrMode || data.ocrMode === "eng") return extractTextFromImage(file);
+      return (await extractTextWithPython(file, {
+        image: true, ocrMode: data.ocrMode, requestId: data.requestId,
+      })).text;
+    });
     const answer = text.trim()
       ? await askAI(text.slice(0, 8000), question)
       : "I could not read text in this image.";
@@ -104,7 +109,7 @@ async function processAsset(job) {
       if (type === "pdf") {
         const native = await require("./nativePdf")(file);
         if (native) return native;
-        const result = await extractTextWithPython(file, { requestId });
+        const result = await extractTextWithPython(file, { requestId, ocrMode: doc.ocrMode });
         ocrPages = result.ocr_pages || [];
         return result.text;
       }

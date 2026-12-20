@@ -91,3 +91,9 @@ test("recovery counts attempts made before Redis restarted", async () => {
   await expect(processAsset({ ...job, data: { ...job.data, attemptOffset: 3 } })).rejects.toThrow("Attempt limit");
   expect(storage.downloadObject).not.toHaveBeenCalled();
 });
+
+test("unsupported OCR settings stop before upload", async () => {
+  await enqueue("pdf")({ userId: "owner", file: {}, body: { ocrMode: "invalid" } }, res);
+  expect(res.status).toHaveBeenCalledWith(400);
+  expect(storage.uploadObject).not.toHaveBeenCalled();
+});

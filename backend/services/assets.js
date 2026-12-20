@@ -25,7 +25,9 @@ const enqueue = (type) => async (req, res) => {
   if (!isR2Configured()) return res.status(503).json({ error: "Storage unavailable" });
   const { userId, file, requestId } = req;
   if (!file) return res.status(400).json({ error: "Missing file" });
-  const { sessionId, question } = req.body || {};
+  const { sessionId, question, ocrMode = "eng" } = req.body || {};
+  if (!["eng", "hin", "mar", "guj", "spa", "fra", "deu", "handwriting"].includes(ocrMode))
+    return res.status(400).json({ error: "Unsupported OCR mode" });
   if (sessionId !== undefined && (typeof sessionId !== "string" || sessionId.length > 128))
     return res.status(400).json({ error: "Invalid session" });
   if (
@@ -57,6 +59,7 @@ const enqueue = (type) => async (req, res) => {
         _id: id,
         userId,
         fileKey,
+        ...(type === "pdf" && { ocrMode }),
         albumId,
         sessionId: sessionId || undefined,
         fileName: file.originalname,
@@ -74,7 +77,7 @@ const enqueue = (type) => async (req, res) => {
         pdfId: id,
         userId,
         requestId,
-        ...(Model ? {} : { fileKey, question, sessionId }),
+        ...(Model ? {} : { fileKey, question, sessionId, ocrMode }),
       },
       { jobId: id, ...(Model ? {} : { removeOnComplete: { age: 900 }, removeOnFail: { age: 900 } }) }
     );

@@ -58,6 +58,7 @@ const pdfSchema = new mongoose.Schema({
     type: Date,
   },
 
+  ocrMode: String,
   ocrPages: { type: [Number], default: undefined },
   chunkCount: Number,
   embeddingDimensions: Number,

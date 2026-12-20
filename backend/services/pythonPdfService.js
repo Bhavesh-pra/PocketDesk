@@ -15,7 +15,7 @@ const extractTextWithPython = async (filePath, options = {}) => {
 
   const pythonServiceUrl = process.env.PYTHON_SERVICE_URL || "http://localhost:8000";
   const pythonServiceToken = process.env.PYTHON_SERVICE_TOKEN;
-  const endpoint = `${pythonServiceUrl.replace(/\/$/, "")}/process/pdf`;
+  const endpoint = pythonServiceUrl.replace(/\/$/, "") + (options.image ? "/process/image" : "/process/pdf");
 
   const requestId = options.requestId || "unknown";
   const pythonTimeout = Number(process.env.PYTHON_SERVICE_TIMEOUT_MS) || 120000;
@@ -24,9 +24,10 @@ const extractTextWithPython = async (filePath, options = {}) => {
     const form = new FormData();
     const authHeader = pythonServiceToken ? { "X-Python-Service-Token": pythonServiceToken } : {};
 
+    form.append("ocr_mode", options.ocrMode || "eng");
     form.append("file", fs.createReadStream(filePath), {
       filename: fileName,
-      contentType: "application/pdf",
+      contentType: options.image ? "application/octet-stream" : "application/pdf",
     });
 
     const response = await axios.post(endpoint, form, {
@@ -36,6 +37,7 @@ const extractTextWithPython = async (filePath, options = {}) => {
       },
       timeout: pythonTimeout,
     });
+    if (options.image && typeof response.data?.text === "string") return response.data;
     return _processResponse(response.data, requestId);
   } catch (error) {
     if (error.response) {
