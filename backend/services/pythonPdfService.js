@@ -83,8 +83,12 @@ const _processResponse = (data, requestId = "unknown") => {
     throw new Error(`Python PDF service processing error: ${errMsg}`);
   }
 
-  if (data.text.trim().length < 50) {
-    throw new Error("Could not extract meaningful text from PDF (text under 50 characters)");
+  // The per-page OCR threshold is not a minimum document length.
+  if (data.diagnostics?.tesseract_available === false && data.diagnostics.pages_with_no_text) {
+    throw new Error("OCR unavailable for scanned pages");
+  }
+  if (!data.text.trim()) {
+    throw new (require("bullmq").UnrecoverableError)("No readable PDF text");
   }
 
   console.log(

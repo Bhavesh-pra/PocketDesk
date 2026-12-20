@@ -28,7 +28,7 @@ const getAllPdfs = async (req, res) => {
 const getPdfStatus = async (req, res) => {
   try {
     const pdf = await Pdf.findOne({ _id: req.params.id, userId: req.userId }).select(
-      "fileName processingStatus processingError processingAttempts chunkCount embeddingDimensions processingStartedAt processedAt uploadedAt"
+      "fileName processingStatus processingError processingAttempts ocrPages chunkCount embeddingDimensions processingStartedAt processedAt uploadedAt"
     );
 
     if (!pdf) return errorResponse(res, 404, "PDF not found");

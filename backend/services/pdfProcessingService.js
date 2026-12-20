@@ -99,8 +99,15 @@ async function processAsset(job) {
   if (!doc) return { skipped: true };
   const current = { ...identity, processingAttempts: attempt, processingStatus: "processing" };
   try {
+    let ocrPages = [];
     const text = await withFile(doc.fileKey, type, async (file) => {
-      if (type === "pdf") return (await require("./nativePdf")(file)) || (await extractTextWithPython(file, { requestId })).text;
+      if (type === "pdf") {
+        const native = await require("./nativePdf")(file);
+        if (native) return native;
+        const result = await extractTextWithPython(file, { requestId });
+        ocrPages = result.ocr_pages || [];
+        return result.text;
+      }
       if (type === "image") return extractTextFromImage(file);
       if (type === "video") return transcribeAudio(await extractAudio(file));
       return fs.readFile(file, "utf8");
@@ -130,7 +137,7 @@ async function processAsset(job) {
       $set: {
         [field]: text,
         chunks,
-        ...(type === "pdf" && { chunkCount: chunks.length, embeddingDimensions: chunks[0]?.embedding.length }),
+        ...(type === "pdf" && { ocrPages, chunkCount: chunks.length, embeddingDimensions: chunks[0]?.embedding.length }),
         processingStatus: "completed",
         processedAt: new Date(),
         failedAt: null,
@@ -143,7 +150,7 @@ async function processAsset(job) {
     await Model.updateOne(current, {
       $set: {
         processingStatus: terminal ? "failed" : "queued",
-        processingError: terminal ? "Processing failed" : null,
+        processingError: terminal ? (error.message === "No readable PDF text" ? error.message : "Processing failed") : null,
         failedAt: terminal ? new Date() : null,
       },
     });
