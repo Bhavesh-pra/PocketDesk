@@ -1,4 +1,3 @@
-import SocialSignIn from "../components/SocialSignIn";
 import { useContext } from "react";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "../context/auth";
@@ -122,7 +121,6 @@ export default function Home() {
           ))}
         </div>
       </div>
-      <SocialSignIn connect />
     </div>
   );
 }
