@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
-import { Link } from "react-router-dom";
-import { ArrowLeft, CheckCircle2 } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
+import PublicLayout from "../layout/PublicLayout";
 
 export default function Features() {
   const deepFeatures = [
@@ -9,37 +9,37 @@ export default function Features() {
     "Track daily habits and cross out todos with our robust task manager.",
     "Get AI-generated summaries from YouTube videos seamlessly.",
     "Built-in RAG pipeline ensuring accurate answers strictly from your context.",
-    "Organized album views for intuitive image grouping."
+    "Organized album views for intuitive image grouping.",
   ];
 
   return (
-    <div className="min-h-screen bg-neutral-950 text-neutral-200 p-6 md:p-12">
-      <Link to="/" className="inline-flex items-center gap-2 text-neutral-400 hover:text-white transition mb-12">
-        <ArrowLeft size={16} /> Back to Home
-      </Link>
+    <PublicLayout>
+      <div className="mx-auto max-w-4xl px-5 sm:px-10 py-14 md:py-20">
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45 }}
+        >
+          <h1 className="text-4xl md:text-5xl font-semibold tracking-tight text-[#F4F4F5] mb-4">
+            Features overview
+          </h1>
+          <p className="text-lg text-[#9CA3AF] mb-12 max-w-2xl">
+            Deep dive into exactly what PocketDesk can do for your workflow.
+          </p>
 
-      <motion.div 
-        initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}
-        className="max-w-4xl mx-auto"
-      >
-        <h1 className="text-4xl md:text-5xl font-bold text-white mb-6">Features Overview</h1>
-        <p className="text-xl text-neutral-400 mb-12">Deep dive into exactly what PocketDesk can do for your workflow.</p>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {deepFeatures.map((f, i) => (
-             <motion.div 
-               key={i}
-               initial={{ opacity: 0, x: -20 }}
-               animate={{ opacity: 1, x: 0 }}
-               transition={{ duration: 0.4, delay: i * 0.1 }}
-               className="flex items-start gap-4 p-6 bg-neutral-900 border border-neutral-800 rounded-2xl"
-             >
-               <CheckCircle2 className="text-blue-500 shrink-0 mt-0.5" size={20} />
-               <p className="text-neutral-300 leading-relaxed">{f}</p>
-             </motion.div>
-          ))}
-        </div>
-      </motion.div>
-    </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {deepFeatures.map((f, i) => (
+              <div
+                key={i}
+                className="flex items-start gap-4 p-6 bg-[#13151B] border border-white/[0.08] rounded-2xl"
+              >
+                <CheckCircle2 className="text-[#2EC4B6] shrink-0 mt-0.5" size={20} />
+                <p className="text-[#E5E7EB] leading-relaxed text-sm">{f}</p>
+              </div>
+            ))}
+          </div>
+        </motion.div>
+      </div>
+    </PublicLayout>
   );
 }

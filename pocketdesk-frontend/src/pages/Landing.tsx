@@ -1,144 +1,155 @@
-import { motion } from "framer-motion";
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Bot, Shield, Zap, Image, Video, FileText } from "lucide-react";
+import { ArrowRight, FileText, Images, ListChecks, Sparkles, Video } from "lucide-react";
+import DocumentActions from "../components/DocumentActions";
+import PublicLayout from "../layout/PublicLayout";
 
-export default function Landing() {
-  const features = [
-    { icon: <Bot size={24} />, title: "AI Assistants", desc: "Interact with intelligent PDF & Image analyzers." },
-    { icon: <FileText size={24} />, title: "Smart Documents", desc: "Easily upload, search, and manage your PDFs and notes." },
-    { icon: <Video size={24} />, title: "Video Summaries", desc: "Get automatic AI summaries from YouTube videos." },
-    { icon: <Image size={24} />, title: "Image Albums", desc: "Organize visual inspiration and OCR extracted text." },
-    { icon: <Shield size={24} />, title: "Secure by Design", desc: "Top-tier security and encrypted storage." },
-    { icon: <Zap size={24} />, title: "Lightning Fast", desc: "Optimized pipelines built for instantaneous results." }
-  ];
+const examples = [
+  "The team chose a 20-reader pilot for May 14. A public release depends on feedback from the pilot.",
+  "• Priya — Send invitations by May 8.\n• Leo — Prepare the survey by May 12.\n• Unassigned — Review feedback before public release.",
+  "Hi team,\n\nWe’re starting with 20 readers on May 14. Priya, please send invites by May 8. Leo, please have the survey ready by May 12. Who can review feedback before we go public?",
+];
 
+function Sample() {
+  const [selected, select] = useState(0);
   return (
-    <div className="min-h-screen bg-neutral-950 text-neutral-200 font-sans selection:bg-blue-500/30 overflow-x-hidden">
-      
-      {/* Navbar */}
-      <nav className="fixed top-0 inset-x-0 h-16 bg-neutral-950/80 backdrop-blur-md border-b border-neutral-800 z-50 flex items-center justify-between px-6 md:px-12">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center shadow-lg shadow-blue-900/40">
-            <Bot size={18} className="text-white" />
-          </div>
-          <span className="font-bold text-lg text-white">Pocket<span className="text-blue-500">Desk</span></span>
-        </div>
-        <div className="hidden md:flex items-center gap-6 text-sm font-medium text-neutral-400">
-          <Link to="/features" className="hover:text-white transition">Features</Link>
-          <Link to="/about" className="hover:text-white transition">About</Link>
-          <Link to="/contact" className="hover:text-white transition">Contact</Link>
-          <Link to="/coming-soon" className="hover:text-white transition">Coming Soon</Link>
-        </div>
-        <div className="flex items-center gap-4">
-          <Link to="/login" className="text-sm font-medium text-neutral-400 hover:text-white transition px-2 py-1">Log In</Link>
-          <Link to="/signup" className="text-sm font-medium bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg shadow-lg shadow-blue-900/20 transition">Get Started</Link>
-        </div>
-      </nav>
-
-      {/* Hero Section */}
-      <main className="pt-32 pb-20 px-6 md:px-12 max-w-6xl mx-auto flex flex-col items-center text-center">
-        
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }} 
-          animate={{ opacity: 1, y: 0 }} 
-          transition={{ duration: 0.6 }}
-          className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-sm font-medium mb-8"
-        >
-          <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-500"></span>
+    <div className="relative">
+      {/* Subtle warm amber + jade ambient desk glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -inset-4 rounded-[2rem] bg-gradient-to-tr from-[#E5A93C]/12 via-transparent to-[#2EC4B6]/12 blur-2xl"
+      />
+      <section
+        aria-label="Interactive example"
+        className="relative rounded-3xl bg-[#13151B] border border-white/[0.09] p-4 sm:p-6 shadow-2xl"
+      >
+        <div className="flex items-center justify-between gap-2 mb-4 text-sm text-[#9CA3AF]">
+          <span className="flex gap-2 items-center font-medium text-[#F4F4F5]">
+            <FileText size={16} className="text-[#E5A93C]" />
+            Pilot notes.pdf
           </span>
-          v2.0 is now live
-        </motion.div>
+          <span className="font-mono text-xs text-[#9CA3AF] bg-[#1B1E26] px-2.5 py-1 rounded-md border border-white/[0.06]">
+            Sample document
+          </span>
+        </div>
 
-        <motion.h1 
-          initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.1 }}
-          className="text-5xl md:text-7xl font-extrabold text-white tracking-tight leading-tight max-w-4xl"
-        >
-          Your Intelligent <br className="hidden md:block"/> 
-          <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-cyan-300">Workspace</span> for Everything.
-        </motion.h1>
+        {/* Tactile archival paper card */}
+        <article className="rounded-xl bg-[#FBF9F5] p-5 sm:p-7 text-[#1C1917] shadow-lg ring-1 ring-black/5">
+          <h2 className="font-serif text-2xl font-semibold tracking-tight text-[#111827]">
+            Book club launch
+          </h2>
+          <p className="mt-3 text-[15px] leading-7 text-[#292524]">
+            We agreed to{" "}
+            <mark className={selected === 0 ? "bg-[#FDE68A] px-1 rounded-sm text-[#111827]" : "bg-transparent"}>
+              start with 20 readers on May 14
+            </mark>
+            .{" "}
+            <mark className={selected === 1 ? "bg-[#FDE68A] px-1 rounded-sm text-[#111827]" : "bg-transparent"}>
+              Priya will send invitations by May 8. Leo will prepare the survey by May 12.
+            </mark>{" "}
+            We’ll review feedback before opening the club to everyone.
+          </p>
+        </article>
 
-        <motion.p 
-          initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.2 }}
-          className="mt-6 text-lg md:text-xl text-neutral-400 max-w-2xl"
-        >
-          PocketDesk combines your notes, PDFs, videos, and images with advanced AI capabilities, giving you a superhuman memory.
-        </motion.p>
+        <div className="my-5">
+          <DocumentActions selected={selected} onChoose={select} />
+        </div>
 
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.3 }}
-          className="mt-10 flex flex-col sm:flex-row items-center gap-4"
-        >
-          <Link to="/signup" className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white font-medium px-8 py-3.5 rounded-xl shadow-xl shadow-blue-900/20 transition hover:scale-105 active:scale-95 text-lg w-full sm:w-auto justify-center">
-            Start for free <ArrowRight size={18} />
-          </Link>
-          <Link to="/features" className="flex items-center gap-2 bg-neutral-800 hover:bg-neutral-700 text-white font-medium px-8 py-3.5 rounded-xl transition text-lg w-full sm:w-auto justify-center border border-neutral-700">
-            View Features
-          </Link>
-        </motion.div>
-
-        <motion.div 
-          initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.8, delay: 0.5 }}
-          className="mt-20 w-full max-w-5xl aspect-video rounded-2xl bg-neutral-900 border border-neutral-800 shadow-2xl relative overflow-hidden"
-        >
-           <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-transparent to-transparent z-10" />
-           <div className="absolute inset-0 flex items-center justify-center">
-              <Bot size={64} className="text-neutral-800" />
-           </div>
-           {/* Mockup header */}
-           <div className="absolute top-0 inset-x-0 h-10 border-b border-neutral-800 bg-neutral-900/50 flex items-center px-4 gap-2">
-             <div className="w-3 h-3 rounded-full bg-red-500/50" />
-             <div className="w-3 h-3 rounded-full bg-yellow-500/50" />
-             <div className="w-3 h-3 rounded-full bg-green-500/50" />
-           </div>
-        </motion.div>
-      </main>
-
-      {/* Grid Features */}
-      <section className="py-24 bg-neutral-900 border-t border-neutral-800 px-6 md:px-12">
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl md:text-4xl font-bold text-white mb-4">Everything you need, nothing you don't.</h2>
-            <p className="text-neutral-400 max-w-2xl mx-auto">A purposefully crafted suite of tools to improve your productivity.</p>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {features.map((f, i) => (
-              <motion.div 
-                key={i}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.5, delay: i * 0.1 }}
-                className="p-6 rounded-2xl bg-neutral-950 border border-neutral-800 hover:border-neutral-700 transition"
-              >
-                <div className="w-12 h-12 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center mb-6">
-                  {f.icon}
-                </div>
-                <h3 className="text-xl font-semibold text-white mb-2">{f.title}</h3>
-                <p className="text-neutral-400 text-sm leading-relaxed">{f.desc}</p>
-              </motion.div>
-            ))}
-          </div>
+        <div className="border-t border-white/[0.08] pt-4">
+          <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#2EC4B6]">
+            <Sparkles size={13} />
+            AI response
+          </h3>
+          <p
+            aria-live="polite"
+            className="mt-2 whitespace-pre-line text-sm leading-6 text-[#E5E7EB] sm:min-h-32"
+          >
+            {examples[selected]}
+          </p>
         </div>
       </section>
-
-      {/* Footer */}
-      <footer className="py-16 border-t border-neutral-900 bg-neutral-950 px-6 md:px-12">
-        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6 text-neutral-500 text-sm">
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-white text-base">Pocket<span className="text-blue-500">Desk</span></span>
-            <span className="text-xs text-neutral-600">| Intelligent Workspace</span>
-          </div>
-          <div className="flex flex-wrap justify-center gap-6 text-neutral-400">
-            <Link to="/features" className="hover:text-white transition">Features</Link>
-            <Link to="/about" className="hover:text-white transition">About</Link>
-            <Link to="/contact" className="hover:text-white transition">Contact</Link>
-            <Link to="/coming-soon" className="hover:text-white transition font-medium text-blue-400">Coming Soon</Link>
-          </div>
-          <p className="text-xs text-neutral-600">&copy; {new Date().getFullYear()} PocketDesk. All rights reserved.</p>
-        </div>
-      </footer>
     </div>
+  );
+}
+
+export default function Landing() {
+  return (
+    <PublicLayout>
+      <div className="mx-auto max-w-7xl px-5 sm:px-10">
+        {/* Hero */}
+        <div className="grid lg:grid-cols-[.9fr_1.1fr] items-center gap-10 lg:gap-16 py-12 lg:py-20">
+          <div>
+            <h1 className="text-4xl sm:text-6xl font-semibold tracking-tight leading-tight sm:leading-[1.08] text-[#F4F4F5]">
+              Turn meeting notes into a clear plan.
+            </h1>
+            <p className="mt-5 max-w-md text-lg leading-8 text-[#9CA3AF]">
+              Upload a PDF, text file or photo to PocketDesk. Ask AI to pull out deadlines, identify who owns each task or write your follow-up email.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-4">
+              <Link
+                to="/signup"
+                className="inline-flex items-center gap-2.5 rounded-xl bg-[#E5A93C] px-6 py-3.5 font-semibold text-[#0A0B0E] hover:bg-[#F0BA52] transition-colors shadow-lg shadow-[#E5A93C]/10"
+              >
+                Start for free <ArrowRight size={18} />
+              </Link>
+              <Link
+                to="/features"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/[0.1] bg-[#13151B] px-5 py-3.5 text-sm font-medium text-[#F4F4F5] hover:bg-[#1B1E26] transition-colors"
+              >
+                Explore features
+              </Link>
+            </div>
+          </div>
+          <Sample />
+        </div>
+
+        {/* How it works */}
+        <section className="border-t border-white/[0.08] py-12">
+          <div className="grid gap-8 md:grid-cols-3">
+            {[
+              {
+                step: "Capture",
+                desc: "Drop in PDFs, screenshots, YouTube lectures, or quick notes in one place.",
+              },
+              {
+                step: "Index",
+                desc: "PocketDesk extracts text with OCR and organizes your files for instant semantic search.",
+              },
+              {
+                step: "Act",
+                desc: "Ask questions grounded in your own documents, pull out tasks, and track deadlines.",
+              },
+            ].map((item) => (
+              <div key={item.step} className="rounded-2xl bg-[#13151B] border border-white/[0.08] p-6">
+                <h3 className="text-base font-semibold text-[#E5A93C]">{item.step}</h3>
+                <p className="mt-2 text-sm leading-6 text-[#9CA3AF]">{item.desc}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Supporting workspace tools */}
+        <section className="border-t border-white/[0.08] py-12">
+          <h2 className="text-2xl font-semibold tracking-tight text-[#F4F4F5]">
+            Keep the rest of your work close
+          </h2>
+          <div className="grid gap-7 md:grid-cols-3 mt-7">
+            {[
+              { Icon: Images, title: "Image albums", text: "Group photos by project and extract text from screenshots." },
+              { Icon: Video, title: "Video notes", text: "Save YouTube links and take notes as you watch." },
+              { Icon: ListChecks, title: "To-do list", text: "Add your next steps and set reminders for deadlines." },
+            ].map(({ Icon, title, text }) => (
+              <div key={title} className="rounded-2xl bg-[#13151B]/60 border border-white/[0.06] p-6">
+                <h3 className="flex items-center gap-2.5 font-medium text-[#F4F4F5]">
+                  <Icon className="text-[#2EC4B6]" size={19} />
+                  {title}
+                </h3>
+                <p className="text-[#9CA3AF] mt-2 text-sm leading-6">{text}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+    </PublicLayout>
   );
 }

@@ -2,29 +2,50 @@ import { useState, useRef, useEffect, useContext } from "react";
 import { useParams } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, Mic, Volume2, Square } from "lucide-react";
 import { AuthContext } from "../context/auth";
 import { waitForJob, uploadError } from "../services/jobs";
 import OcrMode from "../components/OcrMode";
 import API, { API_BASE_URL, getAccessToken, renewToken } from "../services/api";
 
-interface Message {
+import { readAnswer, type Answer } from "../services/chatStream";
+import Sources from "../components/Sources";
+import { useVoice } from "../components/useVoice";
+
+interface Message extends Answer {
   role: "User" | "AI";
-  content: string;
   image?: string;
 }
 
-import type { ChatResponse } from "../types/api";
+import DocumentActions from "../components/DocumentActions";
+import AnswerActions from "../components/AnswerActions";
+import BrandLogo from "../components/BrandLogo";
 export default function Chat() {
   const { sessionId } = useParams();
   return <ChatSession key={sessionId} />;
 }
 
 function ChatSession() {
+  const voice = useVoice();
+  const [voiceMode, setVoiceMode] = useState(false);
+  const [models, setModels] = useState<string[]>([]);
+  const [model, setModel] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    API.get<string[]>("/chat/models", { signal: controller.signal }).then(({ data }) => {
+      if (!controller.signal.aborted && Array.isArray(data)) {
+        setModels(data);
+        setModel(data[0] || "");
+      }
+    }).catch(() => { /* Older servers still support the default model. */ });
+    return () => controller.abort();
+  }, []);
+
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
-  const [lastQuestion, setLastQuestion] = useState("");
+  const [historyState, setHistoryState] = useState<"loading" | "ready" | "failed">("loading");
+  const [attempt, setAttempt] = useState(0);
   const { sessionId } = useParams();
   const [image, setImage] = useState<File | null>(null);
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
@@ -52,9 +73,11 @@ function ChatSession() {
       if (!sessionId) return;
       try {
         const res = await API.get(`/chat/history/${sessionId}`, { signal: history.signal });
+        if (history.signal.aborted) return;
         setMessages(res.data);
+        setHistoryState("ready");
       } catch {
-        console.log("History load failed");
+        if (!history.signal.aborted) setHistoryState("failed");
       }
     };
     void loadHistory();
@@ -65,7 +88,7 @@ function ChatSession() {
       attachment.current = null;
       clearTimeout(statusTimer.current);
     };
-  }, [sessionId]);
+  }, [sessionId, attempt]);
 
   // Auto-scroll
   useEffect(() => {
@@ -85,31 +108,20 @@ function ChatSession() {
     setImagePreviewUrl(file ? URL.createObjectURL(file) : null);
   };
 
-  const handleRegenerate = async () => {
-    if (!lastQuestion) return;
-    try {
-      setLoading(true);
-      const res = await API.post<ChatResponse>("/chat/ask?stream=false", {
-        question: lastQuestion,
-        sessionId,
+  const editQuestion = (text: string) => {
+    setQuestion(text);
+    const input = inputRef.current;
+    if (input) {
+      input.focus();
+      requestAnimationFrame(() => {
+        input.style.height = "auto";
+        input.style.height = Math.min(input.scrollHeight, 120) + "px";
       });
-      setMessages((prev) => {
-        const updated = [...prev];
-        if (updated[updated.length - 1]?.role === "AI") updated.pop();
-        updated.push({ role: "AI", content: res.data.answer });
-        return updated;
-      });
-    } catch {
-      console.log("Regenerate error");
-    } finally {
-      setLoading(false);
     }
   };
 
   const handleStop = () => {
     controllerRef.current?.abort();
-    controllerRef.current = null;
-    setLoading(false);
   };
 
   const handleAttachment = async (file: File, type: "pdf" | "note") => {
@@ -129,6 +141,8 @@ function ChatSession() {
       setUploadStatus("✓ Added to chat knowledge");
     } catch (error) {
       if (controller.signal.aborted) return;
+      if (type === "pdf") setPdfFile(null);
+      else setNoteFile(null);
       setUploadStatus(uploadError(error));
     } finally {
       if (!controller.signal.aborted) {
@@ -139,15 +153,17 @@ function ChatSession() {
     }
   };
 
-  const handleAsk = async () => {
-    if (!question.trim() || loading || attachment.current) return;
+  const handleAsk = async (questionText = question) => {
+    const question = questionText;
+    if (historyState !== "ready" || !question.trim() || loading || attachment.current) return;
     const controller = new AbortController();
+    voice.stop();
     controllerRef.current = controller;
     let placeholder = false;
     try {
       setLoading(true);
       setError(null);
-      setLastQuestion(question);
+      if (inputRef.current) inputRef.current.style.height = "auto";
 
       const userMsg: Message = {
         role: "User",
@@ -163,10 +179,13 @@ function ChatSession() {
         formData.append("image", image);
         formData.append("ocrMode", ocrMode);
         formData.append("question", question);
+        if (model) formData.append("model", model);
         formData.append("sessionId", sessionId || "");
         const res = await API.post("/chat/image", formData, { signal: controller.signal });
         const result = await waitForJob(res.data.jobId, controller.signal);
-        setMessages((prev) => [...prev, { role: "AI", content: result.answer }]);
+        controller.signal.throwIfAborted();
+        setMessages((prev) => [...prev, { role: "AI", content: result.answer, model }]);
+        if (voiceMode && result.answer) voice.speak(result.answer);
         setImageFile(null);
         setPdfFile(null);
         setNoteFile(null);
@@ -176,13 +195,13 @@ function ChatSession() {
       // STREAMING CHAT — uses native fetch() because Axios cannot stream in browser
       const token = getAccessToken();
 
-      const send = (token: string | null) => fetch(`${API_BASE_URL}/chat/ask`, {
+      const send = (token: string | null) => fetch(`${API_BASE_URL}/chat/ask?format=ndjson`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ question, sessionId }),
+        body: JSON.stringify({ question, sessionId, model: model || undefined }),
         signal: controller.signal,
       });
 
@@ -193,41 +212,18 @@ function ChatSession() {
         throw { response: { data: errData } };
       }
 
-      const reader = response.body!.getReader();
-      const decoder = new TextDecoder();
-      let aiText = "";
-      let buffer = "";
-
       placeholder = true;
-      setMessages((prev) => [...prev, { role: "AI", content: "" }]);
-
-      const updateUI = () => {
-        if (!buffer) return;
-        aiText += buffer;
-        buffer = "";
-        setMessages((prev) => {
-          const updated = [...prev];
-          updated[updated.length - 1] = { role: "AI", content: aiText };
-          return updated;
-        });
+      setMessages(prev => [...prev, { role: "AI", content: "" }]);
+      const update = (answer: Answer) => {
+        setMessages(prev => [...prev.slice(0, -1), { ...answer, role: "AI" }]);
       };
-
-      const interval = setInterval(updateUI, 50);
-      try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-      }
-      buffer += decoder.decode();
-      } finally {
-        clearInterval(interval);
-        updateUI();
-        reader.releaseLock();
-      }
-
+      const answer = await readAnswer(response, content => update({ content }));
+      controller.signal.throwIfAborted();
+      update(answer);
+      if (voiceMode) voice.speak(answer.content);
     } catch (error) {
       if (placeholder) setMessages(prev => prev.at(-1)?.role === "AI" && !prev.at(-1)?.content ? prev.slice(0,-1) : prev);
+      setQuestion(question);
       if (controller.signal.aborted) return;
       const err = error as { response?: { data?: { message?: string; error?: string } }; message?: string };
       setError(err.response?.data?.error || err.response?.data?.message || err.message || "Message failed. Please try again.");
@@ -237,21 +233,51 @@ function ChatSession() {
   };
 
   const hasAttachment = image || pdfFile || noteFile;
+  const ready = historyState === "ready";
+  const previous = messages.at(-2);
 
   return (
     <div className="flex flex-col h-[calc(100vh-3.5rem-4rem)]">
 
       {/* Messages area */}
       <div className="flex-1 overflow-y-auto px-1 py-4 space-y-6">
-        {messages.length === 0 && (
-          <div className="flex flex-col items-center justify-center h-full text-center py-16">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-600 to-blue-700 flex items-center justify-center mb-4 shadow-lg shadow-blue-900/30">
-              <svg className="w-8 h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
-              </svg>
+        {historyState === "loading" && <p role="status">Loading conversation…</p>}
+        {historyState === "failed" && (
+          <div role="alert" className="text-center py-12">
+            Couldn’t load this conversation.
+            <button className="ml-3 text-blue-300 underline" onClick={() => {
+              setHistoryState("loading");
+              setAttempt(n => n + 1);
+            }}>Retry</button>
+          </div>
+        )}
+        {ready && !messages.length && (
+          <div className="flex flex-col items-center justify-center min-h-full text-center gap-4 py-8">
+            <BrandLogo variant="icon" size="lg" />
+            <div>
+              <h2 className="text-xl font-semibold text-[#F4F4F5]">{hasAttachment ? "What do you need from this file?" : "Ask about your work"}</h2>
+              <p className="text-sm text-[#9CA3AF] max-w-sm mt-1">
+                {hasAttachment ? "Choose a prompt to edit or type your own question." : "Use + to add a PDF, photo or text note, or ask about files already in your workspace."}
+              </p>
             </div>
-            <h2 className="text-lg font-semibold text-white mb-1">How can I help you today?</h2>
-            <p className="text-sm text-neutral-500 max-w-sm">Ask about your documents, images, or anything in your knowledge base.</p>
+            {!hasAttachment && (
+              <div className="flex flex-wrap justify-center gap-2 max-w-lg mt-2">
+                {[
+                  "Summarize my recent documents",
+                  "Extract key deadlines and owners",
+                  "Draft a follow-up email from my notes",
+                ].map((starter) => (
+                  <button
+                    key={starter}
+                    type="button"
+                    onClick={() => editQuestion(starter)}
+                    className="rounded-xl bg-[#13151B] border border-white/[0.08] hover:border-[#E5A93C]/50 px-3.5 py-2 text-xs text-[#F4F4F5] transition-colors"
+                  >
+                    {starter}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -259,23 +285,23 @@ function ChatSession() {
           <div key={idx} className={`flex gap-3 ${msg.role === "User" ? "justify-end" : "justify-start"}`}>
             {/* AI avatar */}
             {msg.role === "AI" && (
-              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-600 to-blue-700 flex items-center justify-center text-white text-xs font-bold shrink-0 mt-0.5 shadow shadow-blue-900/30">
+              <div className="w-8 h-8 rounded-full bg-[#2EC4B6]/15 border border-[#2EC4B6]/40 flex items-center justify-center text-[#2EC4B6] text-xs font-bold shrink-0 mt-0.5">
                 AI
               </div>
             )}
 
-            <div className={`max-w-2xl ${msg.role === "User" ? "items-end" : "items-start"} flex flex-col gap-1`}>
+            <div className={`min-w-0 max-w-2xl ${msg.role === "User" ? "items-end" : "items-start"} flex flex-col gap-1`}>
               <div
-                className={`px-4 py-3 rounded-2xl text-sm leading-relaxed ${msg.role === "User"
-                    ? "bg-blue-600 text-white rounded-tr-sm"
-                    : "bg-neutral-800/80 border border-neutral-700/60 text-neutral-100 rounded-tl-sm"
+                className={`max-w-full overflow-x-auto break-words px-4 py-3 rounded-2xl text-sm leading-relaxed ${msg.role === "User"
+                    ? "bg-[#1B1E26] border border-[#E5A93C]/35 text-[#F4F4F5] rounded-tr-sm"
+                    : "bg-[#13151B] border border-white/[0.08] text-[#F4F4F5] rounded-tl-sm"
                   }`}
               >
                 {msg.image && (
                   <img
                     src={msg.image}
                     alt="attachment"
-                    className="max-w-xs rounded-xl mb-3 border border-white/10"
+                    className="max-w-full sm:max-w-xs rounded-xl mb-3 border border-white/10"
                   />
                 )}
                 <div className="prose prose-invert prose-sm max-w-none">
@@ -283,21 +309,35 @@ function ChatSession() {
                 </div>
               </div>
 
-              {/* Regenerate */}
-              {msg.role === "AI" && idx === messages.length - 1 && !loading && (
-                <button
-                  onClick={handleRegenerate}
-                  className="flex items-center gap-1.5 text-xs text-neutral-500 hover:text-blue-400 transition-colors mt-1 ml-1"
-                >
-                  <RefreshCw size={12} />
-                  Regenerate
-                </button>
+              {msg.role === "AI" && msg.sources && <Sources sources={msg.sources} />}
+              {msg.role === "AI" && msg.content && (idx < messages.length - 1 || !loading) && (
+                <div className="flex flex-wrap items-center gap-x-4 text-xs text-neutral-400">
+                  {msg.model && <span className="break-all">{msg.model}</span>}
+                  <AnswerActions text={msg.content + (msg.sources?.length
+                    ? "\n\nSources\n" + msg.sources.map(s => `[S${s.number}] ${s.sourceName} · Passage ${s.chunkIndex + 1}`).join("\n")
+                    : "")} />
+                  {voice.canSpeak && !voice.speaking && !voice.listening && (
+                    <button className="flex items-center gap-1.5 py-2 hover:text-white" onClick={() => voice.speak(msg.content)}>
+                      <Volume2 size={14} />Listen
+                    </button>
+                  )}
+                  {idx === messages.length - 1 && previous?.role === "User" && !previous.image && !question && (
+                    <button onClick={() => editQuestion(previous.content)} className="flex items-center gap-1.5 py-2 hover:text-white">
+                      Edit question
+                    </button>
+                  )}
+                  {idx === messages.length - 1 && previous?.role === "User" && !previous.image && !question && !hasAttachment && (
+                    <button onClick={() => handleAsk(previous.content)} className="flex items-center gap-1.5 py-2 hover:text-white">
+                      <RefreshCw size={14} />Ask again
+                    </button>
+                  )}
+                </div>
               )}
             </div>
 
             {/* User avatar */}
             {msg.role === "User" && (
-              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-white text-xs font-bold shrink-0 mt-0.5 shadow shadow-blue-900/30">
+              <div className="w-8 h-8 rounded-full bg-[#E5A93C] flex items-center justify-center text-[#0A0B0E] text-xs font-bold shrink-0 mt-0.5">
                 {avatarLetter}
               </div>
             )}
@@ -305,15 +345,15 @@ function ChatSession() {
         ))}
 
         {/* Typing indicator */}
-        {loading && (
+        {loading && messages.at(-1)?.role !== "AI" && (
           <div className="flex gap-3 justify-start">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-600 to-blue-700 flex items-center justify-center text-white text-xs font-bold shrink-0">
+            <div className="w-8 h-8 rounded-full bg-[#2EC4B6]/15 border border-[#2EC4B6]/40 flex items-center justify-center text-[#2EC4B6] text-xs font-bold shrink-0">
               AI
             </div>
-            <div className="bg-neutral-800/80 border border-neutral-700/60 rounded-2xl rounded-tl-sm px-4 py-3 flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
-              <span className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
-              <span className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
+            <div className="bg-[#13151B] border border-white/[0.08] rounded-2xl rounded-tl-sm px-4 py-3 flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 bg-[#2EC4B6] rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
+              <span className="w-1.5 h-1.5 bg-[#2EC4B6] rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
+              <span className="w-1.5 h-1.5 bg-[#2EC4B6] rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
             </div>
           </div>
         )}
@@ -330,13 +370,13 @@ function ChatSession() {
       {uploadStatus && (
         <div className={`mx-1 mb-2 px-4 py-2 rounded-xl text-sm flex items-center gap-2 transition-all ${
           uploadStatus.startsWith("✓")
-            ? "bg-emerald-500/10 border border-emerald-500/20 text-emerald-400"
+            ? "bg-[#2EC4B6]/10 border border-[#2EC4B6]/25 text-[#2EC4B6]"
             : uploadStatus.startsWith("✕")
-              ? "bg-red-500/10 border border-red-500/20 text-red-400"
-              : "bg-blue-500/10 border border-blue-500/20 text-blue-400"
+              ? "bg-[#DC4C4C]/10 border border-[#DC4C4C]/25 text-[#FCA5A5]"
+              : "bg-[#E5A93C]/10 border border-[#E5A93C]/25 text-[#E5A93C]"
         }`}>
           {!uploadStatus.startsWith("✓") && !uploadStatus.startsWith("✕") && (
-            <div className="w-3.5 h-3.5 border-2 border-blue-400/30 border-t-blue-400 rounded-full animate-spin shrink-0" />
+            <div className="w-3.5 h-3.5 border-2 border-[#E5A93C]/30 border-t-[#E5A93C] rounded-full animate-spin shrink-0" />
           )}
           {uploadStatus}
         </div>
@@ -375,12 +415,55 @@ function ChatSession() {
         </div>
       )}
 
+      {ready && hasAttachment && !loading && !processing && !voice.listening && !question && (
+        <div className="mb-3"><DocumentActions onChoose={(_, prompt) => editQuestion(prompt)} /></div>
+      )}
+
+      <div className="flex items-center justify-between gap-2 py-2 text-sm text-neutral-300">
+        {models.length ? (
+          <select aria-label="Chat model" value={model} disabled={loading || voice.listening}
+            onChange={e => setModel(e.target.value)}
+            className="min-w-0 max-w-[52%] rounded-lg border border-neutral-700 bg-neutral-900 px-2 py-2">
+            {models.map(name => <option key={name} value={name}>{name}</option>)}
+          </select>
+        ) : <span className="text-xs text-neutral-400">Default model</span>}
+        {voice.speaking ? (
+          <button onClick={voice.stop} className="flex items-center gap-2 py-2 text-blue-300"><Square size={14} />Stop audio</button>
+        ) : (
+          <button aria-pressed={voiceMode} disabled={loading} onClick={() => {
+            voice.stop();
+            setVoiceMode(!voiceMode);
+          }} className="flex items-center gap-2 py-2 aria-pressed:text-blue-300">
+            <Mic size={16} />{voiceMode ? "Exit voice" : "Voice mode"}
+          </button>
+        )}
+      </div>
+      {voiceMode && !voice.speaking && (
+        <div className="mb-2 flex items-center justify-between gap-3 rounded-xl bg-blue-950/50 p-3">
+          <p className="text-xs leading-5 text-blue-100" role="status">
+            {!voice.canListen ? "Speech input unavailable in this browser. Type your question."
+              : voice.listening ? "Listening… Pause to send."
+              : question ? "Send or clear your draft to talk."
+              : "Talk to send one question. Your browser may process audio online."}
+            {voice.canSpeak ? " Replies play aloud." : " Replies appear as text."}
+          </p>
+          {voice.canListen && (
+            <button disabled={!ready || loading || processing || !!question}
+              className="shrink-0 rounded-lg px-3 py-2 bg-blue-600 text-white text-sm disabled:opacity-50"
+              onClick={() => voice.listening ? voice.stop() : voice.listen(text => void handleAsk(text))}>
+              {voice.listening ? "Cancel" : "Talk"}
+            </button>
+          )}
+        </div>
+      )}
+      {voice.notice && <p className="text-sm text-amber-300 mb-2" role="alert">{voice.notice}</p>}
       {/* Input bar */}
-      <div className="border border-neutral-700/80 bg-neutral-900/80 rounded-2xl p-3 flex items-end gap-3 backdrop-blur-sm">
+      <div className="border border-white/[0.1] bg-[#13151B] rounded-2xl p-3 flex items-end gap-3 focus-within:border-[#E5A93C]/50 transition-colors">
 
         {/* Attach button */}
         <div className="relative shrink-0">
           <button
+            aria-label="Attach file" disabled={!ready || loading || processing || voice.listening}
             onClick={() => setShowAttachMenu(!showAttachMenu)}
             className="w-9 h-9 rounded-xl bg-neutral-800 hover:bg-neutral-700 flex items-center justify-center text-neutral-400 hover:text-neutral-200 transition"
           >
@@ -428,20 +511,20 @@ function ChatSession() {
             e.target.style.height = Math.min(e.target.scrollHeight, 120) + "px";
           }}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               handleAsk();
             }
           }}
           placeholder="Ask anything… (Shift+Enter for new line)"
-          disabled={loading}
-          className="flex-1 bg-transparent text-sm text-neutral-200 placeholder-neutral-600 resize-none focus:outline-none min-h-[36px] max-h-[120px] py-1.5 leading-relaxed"
+          aria-label="Question" disabled={loading || !ready || voice.listening}
+          className="min-w-0 flex-1 bg-transparent text-sm text-neutral-200 placeholder-neutral-600 resize-none focus:outline-none min-h-[36px] max-h-[120px] py-1.5 leading-relaxed"
         />
 
         {/* Send / Stop */}
         {loading ? (
           <button
-            onClick={handleStop}
+            aria-label="Stop response" onClick={handleStop}
             className="shrink-0 w-9 h-9 rounded-xl bg-red-600 hover:bg-red-700 flex items-center justify-center transition"
           >
             <svg className="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 24 24">
@@ -450,11 +533,11 @@ function ChatSession() {
           </button>
         ) : (
           <button
-            onClick={handleAsk}
-            disabled={processing || !question.trim()}
-            className="shrink-0 w-9 h-9 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-40 flex items-center justify-center transition"
+            aria-label="Send question" onClick={() => handleAsk()}
+            disabled={!ready || processing || voice.listening || !question.trim()}
+            className="shrink-0 w-9 h-9 rounded-xl bg-[#E5A93C] hover:bg-[#F0BA52] text-[#0A0B0E] disabled:opacity-40 flex items-center justify-center transition"
           >
-            <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" />
             </svg>
           </button>
@@ -467,11 +550,13 @@ function ChatSession() {
       <input id="pdfInput" type="file" accept=".pdf" hidden
         onChange={(e) => {
           const f = e.target.files?.[0];
+          e.target.value = "";
           if (f) { setPdfFile(f); handleAttachment(f, "pdf"); }
         }} />
       <input id="noteInput" type="file" accept=".txt,.md" hidden
         onChange={(e) => {
           const f = e.target.files?.[0];
+          e.target.value = "";
           if (f) { setNoteFile(f); handleAttachment(f, "note"); }
         }} />
 

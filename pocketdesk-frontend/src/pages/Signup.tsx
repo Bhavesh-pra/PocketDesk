@@ -1,8 +1,10 @@
 import { useState, useContext } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import API from "../services/api";
 import { AuthContext } from "../context/auth";
 import type { AuthResponse } from "../types/api";
+import BrandLogo from "../components/BrandLogo";
 
 export default function Signup() {
   const context = useContext(AuthContext);
@@ -10,6 +12,8 @@ export default function Signup() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   if (!context) return null;
@@ -19,16 +23,15 @@ export default function Signup() {
   const handleSignup = async () => {
     try {
       setError(null);
+      setLoading(true);
 
       const res = await API.post<AuthResponse>("/auth/signup", {
         email,
         password,
       });
 
-      // auto login after signup
       login(res.data.accessToken, res.data.email, res.data.role);
       navigate("/home");
-
     } catch (err) {
       const error = err as { response?: { data?: { error?: string; message?: string; details?: string[] } } };
       const errorMsg = error.response?.data?.error || error.response?.data?.message || "Signup failed";
@@ -37,76 +40,96 @@ export default function Signup() {
       } else {
         setError(errorMsg);
       }
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-neutral-950 text-neutral-100 border-neutral-700 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full space-y-8">
-        <div>
-          <h2 className="mt-6 text-center text-3xl font-extrabold text-neutral-100">
+    <div className="min-h-screen flex items-center justify-center bg-[#0A0B0E] text-[#F4F4F5] py-12 px-4 sm:px-6">
+      <div className="w-full max-w-md rounded-2xl bg-[#13151B] border border-white/[0.08] p-8 shadow-2xl">
+        <div className="flex flex-col items-center text-center">
+          <BrandLogo to="/" variant="full" className="mb-5" />
+          <h1 className="text-2xl font-semibold tracking-tight text-[#F4F4F5]">
             Create your account
-          </h2>
+          </h1>
+          <p className="mt-1.5 text-sm text-[#9CA3AF]">
+            Start organizing PDFs, notes, and images in seconds.
+          </p>
         </div>
-        <form className="mt-8 space-y-6" onSubmit={(e) => { e.preventDefault(); handleSignup(); }}>
-          <div className="rounded-md shadow-sm -space-y-px">
-            <div>
-              <label htmlFor="email" className="sr-only">
-                Email address
-              </label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                required
-                className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-neutral-900 rounded-t-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-                placeholder="Email address"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-            <div>
-              <label htmlFor="password" className="sr-only">
-                Password
-              </label>
+
+        <form
+          className="mt-7 space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleSignup();
+          }}
+        >
+          <div>
+            <label htmlFor="email" className="block text-xs font-medium text-[#9CA3AF] mb-1.5">
+              Email address
+            </label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              required
+              className="w-full rounded-xl bg-[#0A0B0E] border border-white/[0.1] px-3.5 py-2.5 text-sm text-[#F4F4F5] placeholder-[#6B7280] focus:outline-none focus:border-[#E5A93C] focus:ring-1 focus:ring-[#E5A93C] transition"
+              placeholder="you@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="password" className="block text-xs font-medium text-[#9CA3AF] mb-1.5">
+              Password
+            </label>
+            <div className="relative">
               <input
                 id="password"
                 name="password"
-                type="password"
+                type={showPassword ? "text" : "password"}
                 autoComplete="new-password"
                 required
-                className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-b-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-                placeholder="Password"
+                className="w-full rounded-xl bg-[#0A0B0E] border border-white/[0.1] px-3.5 py-2.5 pr-10 text-sm text-[#F4F4F5] placeholder-[#6B7280] focus:outline-none focus:border-[#E5A93C] focus:ring-1 focus:ring-[#E5A93C] transition"
+                placeholder="At least 6 characters"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
+              <button
+                type="button"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9CA3AF] hover:text-[#F4F4F5] transition-colors"
+              >
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
             </div>
           </div>
 
           {error && (
-            <div className="rounded-md bg-red-50 p-4">
-              <div className="text-sm text-red-700">{error}</div>
+            <div role="alert" className="rounded-xl bg-[#DC4C4C]/10 border border-[#DC4C4C]/30 px-3.5 py-2.5 text-sm text-[#FCA5A5]">
+              {error}
             </div>
           )}
 
-          <div>
-            <button
-              type="submit"
-              className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-            >
-              Sign up
-            </button>
-          </div>
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-xl bg-[#E5A93C] hover:bg-[#F0BA52] text-[#0A0B0E] font-semibold py-2.5 text-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
+          >
+            {loading && <Loader2 size={16} className="animate-spin" />}
+            Create account
+          </button>
 
-          <div className="text-center">
-            <p className="text-sm text-gray-600">
-              Already have an account?{" "}
-              <Link to="/login" className="font-medium text-indigo-600 hover:text-indigo-500">
-                Sign in
-              </Link>
-            </p>
-          </div>
+          <p className="text-center text-sm text-[#9CA3AF] pt-2">
+            Already have an account?{" "}
+            <Link to="/login" className="font-medium text-[#E5A93C] hover:text-[#F0BA52] transition-colors">
+              Sign in
+            </Link>
+          </p>
         </form>
       </div>
     </div>

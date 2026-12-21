@@ -2,6 +2,7 @@ import React, { useContext, useState, useRef, useEffect, useCallback } from "rea
 import { AuthContext } from "../context/auth";
 import { useNavigate } from "react-router-dom";
 import API from "../services/api";
+import BrandLogo from "../components/BrandLogo";
 
 interface SearchResult {
   type: "pdf" | "image" | "album" | "video" | "todo" | "chat";
@@ -46,21 +47,21 @@ const typeIcons: Record<string, React.ReactNode> = {
 };
 
 const typeColors: Record<string, string> = {
-  pdf: "text-blue-400",
-  image: "text-purple-400",
-  album: "text-purple-400",
-  video: "text-red-400",
+  pdf: "text-[#E5A93C]",
+  image: "text-[#2EC4B6]",
+  album: "text-[#2EC4B6]",
+  video: "text-[#DC4C4C]",
   todo: "text-emerald-400",
-  chat: "text-sky-400",
+  chat: "text-[#F0BA52]",
 };
 
 const typeBadgeColors: Record<string, string> = {
-  pdf: "bg-blue-500/15 text-blue-400",
-  image: "bg-purple-500/15 text-purple-400",
-  album: "bg-purple-500/15 text-purple-400",
-  video: "bg-red-500/15 text-red-400",
+  pdf: "bg-[#E5A93C]/15 text-[#E5A93C]",
+  image: "bg-[#2EC4B6]/15 text-[#2EC4B6]",
+  album: "bg-[#2EC4B6]/15 text-[#2EC4B6]",
+  video: "bg-[#DC4C4C]/15 text-[#FCA5A5]",
   todo: "bg-emerald-500/15 text-emerald-400",
-  chat: "bg-sky-500/15 text-sky-400",
+  chat: "bg-white/10 text-[#F4F4F5]",
 };
 
 export default function TopBar({ onToggleMobile }: { onToggleMobile?: () => void }) {
@@ -156,13 +157,13 @@ export default function TopBar({ onToggleMobile }: { onToggleMobile?: () => void
   };
 
   return (
-    <div className="h-14 bg-neutral-900 border-b border-neutral-700/60 flex items-center justify-between px-6 shrink-0">
+    <div className="h-14 bg-[#0A0B0E]/80 backdrop-blur-xl border-b border-white/[0.08] flex items-center justify-between px-4 sm:px-6 shrink-0">
 
       {/* Left — Logo + Hamburger */}
       <div className="flex items-center gap-3">
         {/* Hamburger */}
         <button 
-          className="md:hidden p-1.5 -ml-2 text-neutral-400 hover:text-white rounded-lg hover:bg-neutral-800 transition"
+          className="md:hidden p-1.5 -ml-1 text-[#9CA3AF] hover:text-[#F4F4F5] rounded-lg hover:bg-[#1B1E26] transition"
           onClick={onToggleMobile}
         >
           <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -170,26 +171,16 @@ export default function TopBar({ onToggleMobile }: { onToggleMobile?: () => void
           </svg>
         </button>
 
-        {/* Icon mark */}
-        <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center shadow-lg shadow-blue-900/40">
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-            <rect x="1" y="1" width="6" height="6" rx="1.5" fill="white" fillOpacity="0.9"/>
-            <rect x="9" y="1" width="6" height="6" rx="1.5" fill="white" fillOpacity="0.55"/>
-            <rect x="1" y="9" width="6" height="6" rx="1.5" fill="white" fillOpacity="0.55"/>
-            <rect x="9" y="9" width="6" height="6" rx="1.5" fill="white" fillOpacity="0.9"/>
-          </svg>
-        </div>
-        <span className="text-sm font-semibold text-white tracking-tight hidden sm:inline">
-          Pocket<span className="text-blue-400">Desk</span>
-        </span>
+        {/* Brand Logo */}
+        <BrandLogo to="/home" size="sm" showWordmarkOnMobile={false} />
       </div>
 
       {/* Center — Search bar */}
       <div ref={searchRef} className="relative flex-1 max-w-md mx-4">
-        <div className={`flex items-center gap-2 bg-neutral-800/80 border rounded-lg px-3 py-1.5 transition-all duration-200 ${
+        <div className={`flex items-center gap-2 bg-[#13151B] border rounded-xl px-3 py-1.5 transition-all duration-200 ${
           searchOpen && searchQuery
-            ? "border-blue-500/60 shadow-lg shadow-blue-900/20"
-            : "border-neutral-700/60 hover:border-neutral-600"
+            ? "border-[#E5A93C]/70 ring-1 ring-[#E5A93C]/30"
+            : "border-white/[0.08] hover:border-white/[0.16]"
         }`}>
           {/* Search icon */}
           <svg className="w-4 h-4 text-neutral-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -217,7 +208,7 @@ export default function TopBar({ onToggleMobile }: { onToggleMobile?: () => void
 
           {/* Loading spinner */}
           {searching && (
-            <div className="w-4 h-4 border-2 border-neutral-600 border-t-blue-400 rounded-full animate-spin shrink-0" />
+            <div className="w-4 h-4 border-2 border-white/15 border-t-[#E5A93C] rounded-full animate-spin shrink-0" />
           )}
 
           {/* Clear button */}
@@ -242,11 +233,11 @@ export default function TopBar({ onToggleMobile }: { onToggleMobile?: () => void
 
         {/* Search Results Dropdown */}
         {searchOpen && searchQuery && (
-          <div className="absolute top-full left-0 right-0 mt-2 bg-neutral-800 border border-neutral-700/80 rounded-xl shadow-2xl shadow-black/50 overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200">
+          <div className="absolute top-full left-0 right-0 mt-2 bg-[#13151B] border border-white/[0.1] rounded-xl shadow-2xl shadow-black/70 overflow-hidden z-50">
             {searching && searchResults.length === 0 ? (
               <div className="px-4 py-6 text-center">
-                <div className="w-5 h-5 border-2 border-neutral-600 border-t-blue-400 rounded-full animate-spin mx-auto mb-2" />
-                <p className="text-xs text-neutral-500">Searching…</p>
+                <div className="w-5 h-5 border-2 border-white/15 border-t-[#E5A93C] rounded-full animate-spin mx-auto mb-2" />
+                <p className="text-xs text-[#9CA3AF]">Searching…</p>
               </div>
             ) : searchResults.length === 0 ? (
               <div className="px-4 py-6 text-center">
@@ -308,7 +299,7 @@ export default function TopBar({ onToggleMobile }: { onToggleMobile?: () => void
           className="flex items-center gap-3 px-3 py-1.5 rounded-lg hover:bg-neutral-800 transition group"
         >
           {/* Avatar */}
-          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-white text-xs font-bold shadow shadow-blue-900/40 shrink-0">
+          <div className="w-8 h-8 rounded-full bg-[#E5A93C] flex items-center justify-center text-[#0A0B0E] text-xs font-bold shrink-0">
             {avatarLetter}
           </div>
 
@@ -328,17 +319,17 @@ export default function TopBar({ onToggleMobile }: { onToggleMobile?: () => void
 
         {/* Dropdown */}
         {dropdownOpen && (
-          <div className="absolute right-0 top-full mt-2 w-52 bg-neutral-800 border border-neutral-700 rounded-lg shadow-xl shadow-black/40 py-1 z-50">
+          <div className="absolute right-0 top-full mt-2 w-52 bg-[#13151B] border border-white/[0.1] rounded-xl shadow-xl shadow-black/60 py-1 z-50">
             {/* Email row */}
-            <div className="px-4 py-2.5 border-b border-neutral-700">
-              <p className="text-xs text-neutral-400 mb-0.5">Signed in as</p>
-              <p className="text-sm text-neutral-200 font-medium truncate">{displayEmail}</p>
+            <div className="px-4 py-2.5 border-b border-white/[0.08]">
+              <p className="text-xs text-[#9CA3AF] mb-0.5">Signed in as</p>
+              <p className="text-sm text-[#F4F4F5] font-medium truncate">{displayEmail}</p>
             </div>
 
             {/* Logout */}
             <button
               onClick={handleLogout}
-              className="w-full text-left px-4 py-2.5 text-sm text-red-400 hover:bg-neutral-700/60 hover:text-red-300 transition flex items-center gap-2"
+              className="w-full text-left px-4 py-2.5 text-sm text-[#FCA5A5] hover:bg-[#1B1E26] transition flex items-center gap-2"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
