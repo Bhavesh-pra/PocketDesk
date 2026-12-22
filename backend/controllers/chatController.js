@@ -1,3 +1,5 @@
+const { resolveModel } = require("../services/chatModels");
+const { recentPassages, buildEvidence, citedAnswer } = require("../services/citations");
 const { askAI } = require("../services/aiService");
 const { semanticSearch } = require("../services/searchService");
 const { rerankChunks } = require("../services/rerankService");
@@ -15,24 +17,14 @@ const askQuestion = async (req, res) => {
       return errorResponse(res, 400, "Question required");
     }
 
+    const model = resolveModel(req.body.model);
+    if (!model) return errorResponse(res, 400, "Model unavailable. Choose another model.");
     const candidates = await semanticSearch(question, req.userId, 20);
     const topChunks = await rerankChunks(question, candidates);
 
-    const budget = Number(process.env.CHAT_CONTEXT_CHARS) || 8000;
-    let documentContext = "";
-    const sources = [];
-    for (const chunk of topChunks) {
-      const part = [chunk.sourceType, chunk.sourceName, chunk.text].join("\n") + "\n\n";
-      if (documentContext.length + part.length <= budget) {
-        documentContext += part;
-        sources.push({ sourceId: chunk.sourceId, chunkIndex: chunk.chunkIndex, sourceName: chunk.sourceName });
-      }
-    }
-
+    const evidence = buildEvidence(await recentPassages(sessionId, req.userId), topChunks);
     let conversation = null;
     let historyText = "";
-    let pdfContext = "";
-
     if (sessionId) {
       conversation = await Conversation.findOne({
         sessionId,
@@ -46,45 +38,27 @@ const askQuestion = async (req, res) => {
           .join("\n")
           .slice(-(Number(process.env.CHAT_HISTORY_CHARS) || 4000));
       }
-      // Resolve current attachments from storage so deleted text cannot reappear.
-      const docs = await Promise.all(
-        ["pdf", "note"].map((name) =>
-          require("../models/" + name)
-            .findOne({ sessionId, userId: req.userId, "chunks.0": { $exists: true } })
-            .sort({ _id: -1 })
-            .select({ "chunks.text": 1 })
-            .lean()
-        )
-      );
-      for (const doc of docs) {
-        for (const chunk of doc?.chunks || []) {
-          if (pdfContext.length + chunk.text.length >= 4000) break;
-          pdfContext += chunk.text + "\n";
-        }
-      }
     }
 
     const finalContext = `
-Use the following information to answer the user's question.
+Previous conversation (not evidence, old citation numbers do not apply):
+${historyText.replace(/\[S\d+\]/gi, "")}
 
-Previous Conversation:
-${historyText}
-
-Recent Uploaded Document:
-${pdfContext}
-
-Relevant Document Context:
-${documentContext}
+Current source passages:
+${evidence.context || "No sources available."}
 `;
-
     const isStream = req.query.stream !== "false";
-    const aiResponse = await askAI(finalContext, question, isStream);
+    const aiResponse = await askAI(finalContext, question, isStream, model, true);
 
     if (!isStream) {
-      return res.json({ answer: aiResponse, sources });
+      const { content, sources } = citedAnswer(aiResponse, evidence.sources);
+      return res.json({ answer: content, sources, model });
     }
 
-    res.setHeader("Content-Type", "text/plain");
+    const structured = req.query.format === "ndjson";
+    res.setHeader("Content-Type", structured ? "application/x-ndjson" : "text/plain");
+    res.setHeader("Cache-Control", "private, no-store");
+    const write = token => res.write(structured ? JSON.stringify({ token }) + "\n" : token);
     res.setHeader("Transfer-Encoding", "chunked");
 
     if (res.flushHeaders) res.flushHeaders();
@@ -97,16 +71,17 @@ ${documentContext}
       if (res.destroyed) return;
       if (token) {
         fullAnswer += token;
-        res.write(token);
+        write(token);
       }
     }
 
     if (!fullAnswer || !fullAnswer.trim()) {
       const fallback = "Sorry, I couldn't generate a proper answer. Please try rephrasing.";
       fullAnswer = fallback;
-      res.write(fallback);
+      write(fallback);
     }
 
+    const result = { ...citedAnswer(fullAnswer, evidence.sources), model };
     if (sessionId) {
       if (!conversation) {
         conversation = new Conversation({
@@ -118,12 +93,13 @@ ${documentContext}
 
       conversation.messages.push(
         { role: "User", content: question },
-        { role: "AI", content: fullAnswer }
+        { role: "AI", ...result }
       );
 
       conversation.updatedAt = new Date();
       await conversation.save();
     }
+    if (structured) res.write(JSON.stringify({ result }) + "\n");
     res.end();
   } catch (err) {
     console.error("Chat generation or persistence failed");

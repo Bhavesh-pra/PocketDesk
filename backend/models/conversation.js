@@ -16,7 +16,20 @@ required: true
 messages: [
 {
 role: String,
-content: String
+content: String,
+model: String,
+sources: {
+  type: [{
+    _id: false,
+    number: Number,
+    sourceId: mongoose.Schema.Types.ObjectId,
+    sourceType: String,
+    sourceName: String,
+    chunkIndex: Number,
+    digest: String
+  }],
+  default: undefined
+}
 }
 ],
 

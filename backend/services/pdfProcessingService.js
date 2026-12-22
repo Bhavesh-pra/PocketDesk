@@ -36,7 +36,7 @@ async function chatImage(data, last) {
       })).text;
     });
     const answer = text.trim()
-      ? await askAI(text.slice(0, 8000), question)
+      ? await askAI(text.slice(0, 8000), question, false, data.model)
       : "I could not read text in this image.";
     if (sessionId)
       await Conversation.updateOne(
@@ -46,7 +46,7 @@ async function chatImage(data, last) {
             messages: {
               $each: [
                 { role: "User", content: question },
-                { role: "AI", content: answer },
+                { role: "AI", content: answer, model: data.model },
               ],
             },
           },

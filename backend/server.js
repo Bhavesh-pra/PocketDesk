@@ -117,6 +117,9 @@ app.use(
 );
 app.use("/api/auth/reset-password", authLimiter);
 app.use("/api/auth/login", loginLimiter);
+app.use("/api/auth/oauth", rateLimit({
+  ...sharedStore("oauth"), windowMs: 900000, limit: 30,
+}));
 
 app.use(express.json({ limit: "10mb" }));
 

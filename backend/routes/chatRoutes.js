@@ -14,6 +14,10 @@ const { upload: receive } = require("../middleware/upload");
 
 const { validateChat } = require("../middleware/validationMiddleware");
 const { enqueue } = require("../services/assets");
+const { chatModels } = require("../services/chatModels");
+const { readPassage } = require("../services/citations");
+router.get("/models", authMiddleware, (_req, res) => res.json(chatModels()));
+router.get("/sources/:type/:id/:index/:digest", authMiddleware, readPassage);
 router.post("/ask", authMiddleware, validateChat, askQuestion);
 
 router.get("/history/:sessionId", authMiddleware, getConversationHistory);

@@ -20,6 +20,7 @@ async function cleanup(key) {
   }
 }
 
+const { resolveModel } = require("./chatModels");
 const enqueue = (type) => async (req, res) => {
   if (!queue) return res.status(503).json({ error: "Processing queue unavailable" });
   if (!isR2Configured()) return res.status(503).json({ error: "Storage unavailable" });
@@ -35,6 +36,8 @@ const enqueue = (type) => async (req, res) => {
     (typeof question !== "string" || !question.trim() || question.length > 10000)
   )
     return res.status(400).json({ error: "Invalid question" });
+  const model = type === "chatImage" ? resolveModel(req.body?.model) : null;
+  if (type === "chatImage" && !model) return res.status(400).json({ error: "Model unavailable" });
   if (type === "video" && !process.env.OPENAI_API_KEY)
     return res.status(503).json({ error: "Video transcription requires OpenAI configuration" });
   const albumId = req.params.albumId;
@@ -77,7 +80,7 @@ const enqueue = (type) => async (req, res) => {
         pdfId: id,
         userId,
         requestId,
-        ...(Model ? {} : { fileKey, question, sessionId, ocrMode }),
+        ...(Model ? {} : { fileKey, question, sessionId, ocrMode, model }),
       },
       { jobId: id, ...(Model ? {} : { removeOnComplete: { age: 900 }, removeOnFail: { age: 900 } }) }
     );

@@ -34,6 +34,11 @@ const getRefreshClearCookieOptions = () => {
   return cookieOptions;
 };
 
+function setSessionCookie(res, user) {
+  const token = generateRefreshToken(user._id, user.refreshTokenVersion);
+  res.cookie("refreshToken", token, getRefreshCookieOptions());
+}
+
 // SIGNUP
 const signup = async (req, res) => {
   try {
@@ -57,11 +62,7 @@ const signup = async (req, res) => {
     });
 
     const accessToken = generateAccessToken(user._id, user.role, user.email);
-    const refreshToken = generateRefreshToken(user._id, user.refreshTokenVersion);
-
-    res.cookie("refreshToken", refreshToken, {
-      ...getRefreshCookieOptions(),
-    });
+    setSessionCookie(res, user);
 
     res.status(201).json({
       accessToken,
@@ -85,7 +86,7 @@ const login = async (req, res) => {
       email: normalizedEmail,
     });
 
-    if (!user) {
+    if (!user?.password) {
       return errorResponse(res, 401, "Invalid credentials");
     }
 
@@ -103,11 +104,7 @@ const login = async (req, res) => {
     await user.save();
 
     const accessToken = generateAccessToken(user._id, user.role, user.email);
-    const refreshToken = generateRefreshToken(user._id, user.refreshTokenVersion);
-
-    res.cookie("refreshToken", refreshToken, {
-      ...getRefreshCookieOptions(),
-    });
+    setSessionCookie(res, user);
 
     res.json({
       accessToken,
@@ -279,6 +276,7 @@ const resetPassword = async (req, res) => {
 };
 
 module.exports = {
+  setSessionCookie,
   signup,
   login,
   refresh,
