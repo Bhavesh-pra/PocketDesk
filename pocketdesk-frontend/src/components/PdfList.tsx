@@ -54,26 +54,26 @@ export default function PdfList({ refresh }: Props) {
   if (pdfs.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-12 text-center">
-        <div className="w-12 h-12 rounded-full bg-neutral-800 flex items-center justify-center mb-3">
-          <svg className="w-6 h-6 text-neutral-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+        <div className="w-12 h-12 rounded-full bg-[#EFECE4] flex items-center justify-center mb-3">
+          <svg className="w-6 h-6 text-[#5A6275]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
           </svg>
         </div>
-        <p className="text-sm text-neutral-500">No PDFs yet — upload one above</p>
+        <p className="text-sm text-[#5A6275]">No PDFs yet — upload one above</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2.5">
       {pdfs.map((pdf) => (
         <div
           key={pdf._id}
-          className="group flex items-center justify-between border border-neutral-700/80 hover:border-neutral-600 bg-neutral-900/60 hover:bg-neutral-800/60 rounded-lg px-4 py-3 transition-all"
+          className="group flex items-center justify-between border border-[#E4E1D8] hover:border-[#2347D9]/40 bg-[#F7F6F2]/70 hover:bg-white rounded-xl px-4 py-3 transition-all"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-red-500/10 flex items-center justify-center shrink-0">
-              <svg className="w-4 h-4 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+            <div className="w-9 h-9 rounded-lg bg-[#EEF2FF] flex items-center justify-center shrink-0">
+              <svg className="w-4 h-4 text-[#2347D9]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
               </svg>
             </div>
@@ -81,17 +81,17 @@ export default function PdfList({ refresh }: Props) {
               <button
                 onClick={() => pdf.processingStatus === "completed" && openPdf(pdf._id)}
                 disabled={pdf.processingStatus !== "completed"}
-                className="text-sm text-neutral-200 hover:text-blue-400 disabled:hover:text-neutral-200 disabled:cursor-wait truncate block max-w-xs text-left transition-colors"
+                className="text-sm font-medium text-[#141824] hover:text-[#2347D9] disabled:hover:text-[#141824] disabled:cursor-wait truncate block max-w-xs text-left transition-colors"
               >
                 {pdf.fileName}
               </button>
               {pdf.uploadedAt && (
-                <p className="text-xs text-neutral-600">
+                <p className="text-xs font-mono text-[#5A6275]">
                   {new Date(pdf.uploadedAt).toLocaleDateString()}
                 </p>
               )}
               {pdf.processingStatus && pdf.processingStatus !== "completed" && (
-                <p className={`text-xs mt-1 ${pdf.processingStatus === "failed" ? "text-red-400" : "text-amber-400"}`}>
+                <p className={`text-xs mt-1 font-medium ${pdf.processingStatus === "failed" ? "text-[#E85D3F]" : "text-[#2347D9]"}`}>
                   {pdf.processingStatus === "failed" ? `Indexing failed${pdf.processingError ? `: ${pdf.processingError}` : ""}` : `Indexing ${pdf.processingStatus}...`}
                 </p>
               )}
@@ -100,19 +100,19 @@ export default function PdfList({ refresh }: Props) {
 
           <div className="flex items-center gap-2">
             {confirmingDelete === pdf._id ? (
-              <div className="flex items-center gap-1.5 animate-in fade-in slide-in-from-right-1 duration-200">
+              <div className="flex items-center gap-1.5">
                 <button
                   onClick={() => {
                     handleDelete(pdf._id);
                     setConfirmingDelete(null);
                   }}
-                  className="px-2 py-1 text-[10px] bg-red-600 hover:bg-red-700 text-white rounded transition-colors font-semibold"
+                  className="px-2.5 py-1 text-[11px] bg-[#E85D3F] hover:bg-[#D14B2E] text-white rounded-md transition-colors font-semibold"
                 >
                   Confirm
                 </button>
                 <button
                   onClick={() => setConfirmingDelete(null)}
-                  className="p-1 hover:bg-neutral-800 text-neutral-400 rounded transition-colors"
+                  className="p-1 hover:bg-[#EFECE4] text-[#5A6275] rounded-md transition-colors"
                 >
                   <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
@@ -122,7 +122,7 @@ export default function PdfList({ refresh }: Props) {
             ) : (
               <button
                 onClick={() => setConfirmingDelete(pdf._id)}
-                className="opacity-0 group-hover:opacity-100 text-neutral-500 hover:text-red-400 transition-all p-1.5 rounded-lg hover:bg-neutral-800"
+                className="opacity-0 group-hover:opacity-100 focus:opacity-100 text-[#5A6275] hover:text-[#E85D3F] transition-all p-1.5 rounded-lg hover:bg-[#FEF1EE]"
                 title="Delete PDF"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>

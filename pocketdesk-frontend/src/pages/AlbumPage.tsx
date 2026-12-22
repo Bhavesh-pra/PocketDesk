@@ -79,95 +79,86 @@ return(
 
 <div className="space-y-8">
 
-      <button 
+      <button
         onClick={() => navigate("/images")}
-        className="flex items-center gap-2 text-neutral-500 hover:text-white transition-colors mb-4 group"
+        className="flex items-center gap-2 text-[#5A6275] hover:text-[#141824] transition-colors mb-4 group"
       >
         <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform" />
         <span className="text-sm font-medium">Back to Albums</span>
       </button>
 
-<h1 className="text-xl text-white">
-Album Images
-</h1>
+      <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-[#141824]">
+        Album Images
+      </h1>
 
+      <div className="border border-[#E4E1D8] rounded-2xl p-6 bg-white shadow-paper flex flex-wrap items-center gap-4">
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          onChange={(e) => setFile(e.target.files?.[0] || null)}
+          className="text-sm text-[#5A6275] file:mr-3 file:bg-[#EFECE4] file:text-[#141824] file:font-medium file:px-3.5 file:py-1.5 file:rounded-lg file:border file:border-[#E4E1D8] file:cursor-pointer"
+        />
 
-<div className="border border-neutral-700 p-6 bg-neutral-900">
+        <button
+          onClick={uploadImage}
+          disabled={!file}
+          className="bg-[#0F766E] hover:bg-[#0D615B] disabled:opacity-50 text-white px-5 py-2 rounded-xl text-sm font-semibold transition shadow-sm"
+        >
+          Upload
+        </button>
+      </div>
 
-<input
-type="file"
-accept="image/png,image/jpeg,image/webp"
-onChange={(e)=>setFile(e.target.files?.[0] || null)}
-/>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        {images.map((img) => {
+          return (
+            <div
+              key={img._id}
+              className="bg-white border border-[#E4E1D8] rounded-xl p-3 shadow-paper"
+            >
+              <img
+                src={img.filePath}
+                alt={img.fileName}
+                className="w-full rounded-lg object-cover"
+              />
 
-<button
-onClick={uploadImage}
-className="ml-4 bg-blue-600 px-4 py-2 text-sm"
->
-Upload
-</button>
+              <div className="text-xs font-medium mt-2.5 text-[#141824] truncate">
+                {img.fileName}
+              </div>
 
-</div>
-
-
-<div className="grid grid-cols-3 gap-6">
-
-{images.map(img=>{
-
-return(
-
-<div
-key={img._id}
-className="border border-neutral-700 p-2"
->
-
-<img
-src={img.filePath}
-className="w-full"
-/>
-
-<div className="text-xs mt-2 text-neutral-400 truncate">
-{img.fileName}
-</div>
-
-<div className="flex items-center gap-1.5 mt-2">
-  {confirmingDelete === img._id ? (
-    <div className="flex items-center gap-1 animate-in fade-in slide-in-from-right-1">
-      <button
-        onClick={() => {
-          deleteImage(img._id);
-          setConfirmingDelete(null);
-        }}
-        className="px-2 py-1 text-[10px] bg-red-600 hover:bg-red-700 text-white rounded transition-colors font-semibold"
-      >
-        Confirm
-      </button>
-      <button
-        onClick={() => setConfirmingDelete(null)}
-        className="p-1 hover:bg-neutral-800 text-neutral-400 rounded transition"
-      >
-        <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
-        </svg>
-      </button>
-    </div>
-  ) : (
-    <button
-      onClick={() => setConfirmingDelete(img._id)}
-      className="text-xs text-red-500 hover:text-red-400 transition-colors p-1"
-    >
-      Delete
-    </button>
-  )}
-</div>
-
-</div>
-
-);
-
-})}
-
-</div>
+              <div className="flex items-center gap-1.5 mt-2">
+                {confirmingDelete === img._id ? (
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => {
+                        deleteImage(img._id);
+                        setConfirmingDelete(null);
+                      }}
+                      className="px-2 py-1 text-[10px] bg-[#E85D3F] hover:bg-[#D14B2E] text-white rounded-md transition-colors font-semibold"
+                    >
+                      Confirm
+                    </button>
+                    <button
+                      onClick={() => setConfirmingDelete(null)}
+                      className="p-1 hover:bg-[#EFECE4] text-[#5A6275] rounded-md transition"
+                    >
+                      <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => setConfirmingDelete(img._id)}
+                    className="text-xs text-[#E85D3F] hover:text-[#D14B2E] font-medium transition-colors p-1"
+                  >
+                    Delete
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
 
 </div>
 

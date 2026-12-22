@@ -7,11 +7,11 @@ export default function AppLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
-    <div className="h-screen flex bg-[#0A0B0E] text-[#F4F4F5] overflow-hidden relative">
+    <div className="h-screen flex bg-[#F7F6F2] text-[#141824] overflow-hidden relative">
       {/* Mobile Overlay */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 bg-black/70 backdrop-blur-sm z-40 md:hidden"
+          className="fixed inset-0 bg-[#141824]/25 backdrop-blur-sm z-40 md:hidden"
           onClick={() => setMobileMenuOpen(false)}
         />
       )}
@@ -29,7 +29,7 @@ export default function AppLayout() {
       <div className="flex-1 flex flex-col min-w-0">
         <TopBar onToggleMobile={() => setMobileMenuOpen((prev) => !prev)} />
 
-        <div className="flex-1 overflow-y-auto bg-[#0A0B0E]">
+        <div className="flex-1 overflow-y-auto bg-desk-grid">
           <div className="max-w-6xl mx-auto px-4 py-6 md:px-8 md:py-8">
             <Outlet />
           </div>

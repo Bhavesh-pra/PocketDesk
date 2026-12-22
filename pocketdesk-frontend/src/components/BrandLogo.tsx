@@ -30,7 +30,7 @@ export default function BrandLogo({
 }: BrandLogoProps) {
   const content =
     variant === "full" ? (
-      <div className={`inline-flex items-center justify-center rounded-2xl bg-white px-4 py-2 shadow-sm ${className}`}>
+      <div className={`inline-flex items-center justify-center rounded-2xl bg-white border border-[#E4E1D8] px-4 py-2 shadow-paper ${className}`}>
         <img
           src="/pocketdesk-logo.png"
           alt="PocketDesk — AI Document Platform"
@@ -42,15 +42,15 @@ export default function BrandLogo({
         <img
           src="/pocketdesk-icon.png"
           alt={variant === "icon" ? "PocketDesk" : ""}
-          className={`${iconSizes[size]} object-cover bg-white p-0.5 shadow-sm ring-1 ring-white/15 shrink-0`}
+          className={`${iconSizes[size]} object-cover bg-white p-0.5 shadow-sm ring-1 ring-[#141824]/10 shrink-0`}
         />
         {variant === "lockup" && (
           <span
-            className={`${textSizes[size]} font-semibold tracking-tight text-[#F4F4F5] ${
+            className={`${textSizes[size]} font-semibold tracking-tight text-[#141824] ${
               showWordmarkOnMobile ? "inline" : "hidden sm:inline"
             }`}
           >
-            Pocket<span className="text-[#E5A93C]">Desk</span>
+            Pocket<span className="text-[#2347D9]">Desk</span>
           </span>
         )}
       </div>
@@ -58,7 +58,10 @@ export default function BrandLogo({
 
   if (to) {
     return (
-      <Link to={to} className="inline-flex items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E5A93C] rounded-xl">
+      <Link
+        to={to}
+        className="inline-flex items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2347D9] rounded-xl"
+      >
         {content}
       </Link>
     );

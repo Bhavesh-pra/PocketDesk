@@ -9,8 +9,8 @@ export default function ProtectedRoute() {
 
   if (context.loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-neutral-950">
-        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-blue-500"></div>
+      <div className="min-h-screen flex items-center justify-center bg-desk-grid">
+        <div className="animate-spin rounded-full h-8 w-8 border-2 border-[#E4E1D8] border-t-[#2347D9]" />
       </div>
     );
   }

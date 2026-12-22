@@ -22,13 +22,13 @@ export default function AnswerActions({ text }: { text: string }) {
 
   return (
     <>
-      <button onClick={copy} className="flex items-center gap-1.5 py-2 hover:text-white">
+      <button onClick={copy} className="flex items-center gap-1.5 py-1.5 hover:text-[#141824] transition-colors">
         <Copy size={14} />Copy
       </button>
-      <button onClick={download} className="flex items-center gap-1.5 py-2 hover:text-white">
+      <button onClick={download} className="flex items-center gap-1.5 py-1.5 hover:text-[#141824] transition-colors">
         <Download size={14} />Download .md
       </button>
-      <span role="status" className="text-blue-300">{status}</span>
+      <span role="status" className="text-[#2347D9] font-medium">{status}</span>
     </>
   );
 }

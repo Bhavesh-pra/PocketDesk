@@ -1,4 +1,5 @@
 import { AlignLeft, ListChecks, Mail } from "lucide-react";
+import { motion } from "framer-motion";
 
 const actions = [
   { label: "Summarize", icon: AlignLeft, prompt: "Summarize the main decisions in this document in three short bullets. Flag any open questions." },
@@ -12,21 +13,32 @@ export default function DocumentActions({ selected, onChoose }: {
 }) {
   return (
     <div role="group" aria-label="Document actions" className="flex flex-wrap gap-2">
-      {actions.map(({ label, icon: Icon, prompt }, index) => (
-        <button
-          key={label}
-          aria-pressed={selected === undefined ? undefined : selected === index}
-          onClick={() => onChoose(index, prompt)}
-          className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5A93C] ${
-            selected === index
-              ? "bg-[#E5A93C] text-[#0A0B0E] font-semibold shadow-sm"
-              : "bg-[#1B1E26] text-[#F4F4F5] border border-white/[0.08] hover:border-white/[0.16] hover:bg-[#222631]"
-          }`}
-        >
-          <Icon size={15} />
-          {label}
-        </button>
-      ))}
+      {actions.map(({ label, icon: Icon, prompt }, index) => {
+        const isSelected = selected === index;
+        return (
+          <button
+            key={label}
+            aria-pressed={selected === undefined ? undefined : isSelected}
+            onClick={() => onChoose(index, prompt)}
+            className={`relative flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2347D9] ${
+              isSelected
+                ? "text-white font-semibold"
+                : "bg-[#EFECE4]/70 text-[#141824] border border-[#E4E1D8] hover:border-[#141824]/25 hover:bg-[#EFECE4]"
+            }`}
+          >
+            {isSelected && (
+              <motion.span
+                layoutId="doc-action-pill"
+                transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                className="absolute inset-0 rounded-lg bg-[#2347D9] shadow-sm"
+                aria-hidden="true"
+              />
+            )}
+            <Icon size={15} className="relative z-10" />
+            <span className="relative z-10">{label}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

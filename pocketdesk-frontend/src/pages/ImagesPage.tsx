@@ -8,14 +8,12 @@ interface Album {
   name: string;
 }
 
-// Pastel colour palette for album cards
+// Folder tab palette for album cards
 const palette = [
-  { bg: "bg-purple-500/10", border: "hover:border-purple-500/50", icon: "text-purple-400", iconBg: "bg-purple-500/10" },
-  { bg: "bg-blue-500/10", border: "hover:border-blue-500/50", icon: "text-blue-400", iconBg: "bg-blue-500/10" },
-  { bg: "bg-emerald-500/10", border: "hover:border-emerald-500/50", icon: "text-emerald-400", iconBg: "bg-emerald-500/10" },
-  { bg: "bg-amber-500/10", border: "hover:border-amber-500/50", icon: "text-amber-400", iconBg: "bg-amber-500/10" },
-  { bg: "bg-pink-500/10", border: "hover:border-pink-500/50", icon: "text-pink-400", iconBg: "bg-pink-500/10" },
-  { bg: "bg-cyan-500/10", border: "hover:border-cyan-500/50", icon: "text-cyan-400", iconBg: "bg-cyan-500/10" },
+  { tab: "border-t-[#0F766E]", icon: "text-[#0F766E]", iconBg: "bg-[#ECFDF5]" },
+  { tab: "border-t-[#2347D9]", icon: "text-[#2347D9]", iconBg: "bg-[#EEF2FF]" },
+  { tab: "border-t-[#E85D3F]", icon: "text-[#E85D3F]", iconBg: "bg-[#FEF1EE]" },
+  { tab: "border-t-[#141824]", icon: "text-[#141824]", iconBg: "bg-[#F4FBE0]" },
 ];
 
 export default function ImagesPage() {
@@ -64,23 +62,23 @@ export default function ImagesPage() {
     <div className="space-y-8">
       {/* Header */}
       <div>
-        <button 
+        <button
           onClick={() => navigate("/home")}
-          className="flex items-center gap-2 text-neutral-500 hover:text-white transition-colors mb-4 group"
+          className="flex items-center gap-2 text-[#5A6275] hover:text-[#141824] transition-colors mb-4 group"
         >
           <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform" />
           <span className="text-sm font-medium">Back to Home</span>
         </button>
 
         <div className="flex items-center gap-3 mb-1">
-          <div className="w-9 h-9 rounded-lg bg-purple-500/10 flex items-center justify-center">
-            <svg className="w-5 h-5 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+          <div className="w-10 h-10 rounded-xl bg-[#ECFDF5] flex items-center justify-center">
+            <svg className="w-5 h-5 text-[#0F766E]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
             </svg>
           </div>
-          <h1 className="text-xl font-bold text-white">Image Albums</h1>
+          <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-[#141824]">Image Albums</h1>
         </div>
-        <p className="text-sm text-neutral-500 ml-12">Organise images into albums — text is extracted via OCR for AI search</p>
+        <p className="text-sm text-[#5A6275] ml-[52px]">Organise images into albums — text is extracted via OCR for AI search</p>
       </div>
 
       {/* Create album bar */}
@@ -90,12 +88,12 @@ export default function ImagesPage() {
           onChange={(e) => setNewAlbum(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") createAlbum(); }}
           placeholder="New album name..."
-          className="flex-1 bg-neutral-900 border border-neutral-700 focus:border-purple-500/60 focus:outline-none px-4 py-2.5 text-sm text-neutral-200 placeholder-neutral-600 rounded-lg transition"
+          className="flex-1 bg-white border border-[#E4E1D8] focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/15 focus:outline-none px-4 py-2.5 text-sm text-[#141824] placeholder-[#5A6275]/60 rounded-xl transition shadow-sm"
         />
         <button
           onClick={createAlbum}
           disabled={creating || !newAlbum.trim()}
-          className="flex items-center gap-2 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white text-sm px-5 py-2.5 rounded-lg transition font-medium"
+          className="flex items-center gap-2 bg-[#0F766E] hover:bg-[#0D615B] disabled:opacity-50 text-white text-sm px-5 py-2.5 rounded-xl transition font-semibold shadow-sm"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -106,22 +104,22 @@ export default function ImagesPage() {
 
       {/* Albums grid */}
       {albums.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 text-center border border-dashed border-neutral-700 rounded-xl">
-          <div className="w-14 h-14 rounded-full bg-neutral-800 flex items-center justify-center mb-3">
-            <svg className="w-7 h-7 text-neutral-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+        <div className="flex flex-col items-center justify-center py-16 text-center bg-white border border-dashed border-[#E4E1D8] rounded-2xl">
+          <div className="w-14 h-14 rounded-full bg-[#EFECE4] flex items-center justify-center mb-3">
+            <svg className="w-7 h-7 text-[#5A6275]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
             </svg>
           </div>
-          <p className="text-sm text-neutral-500">No albums yet — create one above</p>
+          <p className="text-sm text-[#5A6275]">No albums yet — create one above</p>
         </div>
       ) : (
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {albums.map((album, i) => {
             const c = palette[i % palette.length];
             return (
               <div
                 key={album._id}
-                className={`group relative border border-neutral-700/80 ${c.border} bg-neutral-900/60 rounded-xl p-5 transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer`}
+                className={`group relative border border-[#E4E1D8] border-t-4 ${c.tab} bg-white rounded-xl p-5 transition-all duration-200 shadow-paper hover:shadow-paper-lg cursor-pointer`}
                 onClick={() => navigate(`/images/${album._id}`)}
               >
                 <div className={`w-10 h-10 rounded-lg ${c.iconBg} flex items-center justify-center mb-4`}>
@@ -129,20 +127,20 @@ export default function ImagesPage() {
                     <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5z" />
                   </svg>
                 </div>
-                <p className="text-sm font-semibold text-neutral-200 truncate">{album.name}</p>
-                <p className="text-xs text-neutral-500 mt-0.5">Click to view images</p>
+                <p className="text-sm font-semibold text-[#141824] truncate">{album.name}</p>
+                <p className="text-xs text-[#5A6275] mt-0.5">Click to view images</p>
 
                 {/* Delete btn — top-right on hover */}
                 <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-all">
                   {confirmingDelete === album._id ? (
-                    <div className="flex items-center gap-1 bg-neutral-900 border border-neutral-700 p-1 rounded-lg animate-in fade-in slide-in-from-right-1">
+                    <div className="flex items-center gap-1 bg-white border border-[#E4E1D8] p-1 rounded-lg shadow-sm">
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
                           deleteAlbum(album._id);
                           setConfirmingDelete(null);
                         }}
-                        className="px-2 py-1 text-[10px] bg-red-600 hover:bg-red-700 text-white rounded transition-colors font-semibold"
+                        className="px-2 py-1 text-[10px] bg-[#E85D3F] hover:bg-[#D14B2E] text-white rounded transition-colors font-semibold"
                       >
                         Confirm
                       </button>
@@ -151,7 +149,7 @@ export default function ImagesPage() {
                           e.stopPropagation();
                           setConfirmingDelete(null);
                         }}
-                        className="p-1 hover:bg-neutral-800 text-neutral-400 rounded transition"
+                        className="p-1 hover:bg-[#EFECE4] text-[#5A6275] rounded transition"
                       >
                         <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
@@ -161,7 +159,7 @@ export default function ImagesPage() {
                   ) : (
                     <button
                       onClick={(e) => { e.stopPropagation(); setConfirmingDelete(album._id); }}
-                      className="text-neutral-500 hover:text-red-400 p-1.5 rounded-lg hover:bg-neutral-800 transition-all"
+                      className="text-[#5A6275] hover:text-[#E85D3F] p-1.5 rounded-lg hover:bg-[#FEF1EE] transition-all"
                       title="Delete Album"
                     >
                       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>

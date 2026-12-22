@@ -241,11 +241,11 @@ function ChatSession() {
 
       {/* Messages area */}
       <div className="flex-1 overflow-y-auto px-1 py-4 space-y-6">
-        {historyState === "loading" && <p role="status">Loading conversation…</p>}
+        {historyState === "loading" && <p role="status" className="text-sm text-[#5A6275]">Loading conversation…</p>}
         {historyState === "failed" && (
-          <div role="alert" className="text-center py-12">
+          <div role="alert" className="text-center py-12 text-[#141824]">
             Couldn’t load this conversation.
-            <button className="ml-3 text-blue-300 underline" onClick={() => {
+            <button className="ml-3 text-[#2347D9] font-medium underline" onClick={() => {
               setHistoryState("loading");
               setAttempt(n => n + 1);
             }}>Retry</button>
@@ -255,8 +255,8 @@ function ChatSession() {
           <div className="flex flex-col items-center justify-center min-h-full text-center gap-4 py-8">
             <BrandLogo variant="icon" size="lg" />
             <div>
-              <h2 className="text-xl font-semibold text-[#F4F4F5]">{hasAttachment ? "What do you need from this file?" : "Ask about your work"}</h2>
-              <p className="text-sm text-[#9CA3AF] max-w-sm mt-1">
+              <h2 className="font-serif text-2xl font-semibold text-[#141824]">{hasAttachment ? "What do you need from this file?" : "Ask about your work"}</h2>
+              <p className="text-sm text-[#5A6275] max-w-sm mt-1">
                 {hasAttachment ? "Choose a prompt to edit or type your own question." : "Use + to add a PDF, photo or text note, or ask about files already in your workspace."}
               </p>
             </div>
@@ -271,7 +271,7 @@ function ChatSession() {
                     key={starter}
                     type="button"
                     onClick={() => editQuestion(starter)}
-                    className="rounded-xl bg-[#13151B] border border-white/[0.08] hover:border-[#E5A93C]/50 px-3.5 py-2 text-xs text-[#F4F4F5] transition-colors"
+                    className="rounded-xl bg-white border border-[#E4E1D8] hover:border-[#2347D9] px-3.5 py-2 text-xs font-medium text-[#141824] transition-colors shadow-sm"
                   >
                     {starter}
                   </button>
@@ -285,49 +285,49 @@ function ChatSession() {
           <div key={idx} className={`flex gap-3 ${msg.role === "User" ? "justify-end" : "justify-start"}`}>
             {/* AI avatar */}
             {msg.role === "AI" && (
-              <div className="w-8 h-8 rounded-full bg-[#2EC4B6]/15 border border-[#2EC4B6]/40 flex items-center justify-center text-[#2EC4B6] text-xs font-bold shrink-0 mt-0.5">
+              <div className="w-8 h-8 rounded-full bg-[#EEF2FF] border border-[#2347D9]/25 flex items-center justify-center text-[#2347D9] text-xs font-mono font-bold shrink-0 mt-0.5">
                 AI
               </div>
             )}
 
             <div className={`min-w-0 max-w-2xl ${msg.role === "User" ? "items-end" : "items-start"} flex flex-col gap-1`}>
               <div
-                className={`max-w-full overflow-x-auto break-words px-4 py-3 rounded-2xl text-sm leading-relaxed ${msg.role === "User"
-                    ? "bg-[#1B1E26] border border-[#E5A93C]/35 text-[#F4F4F5] rounded-tr-sm"
-                    : "bg-[#13151B] border border-white/[0.08] text-[#F4F4F5] rounded-tl-sm"
+                className={`max-w-full overflow-x-auto break-words px-4 py-3 rounded-2xl text-sm leading-relaxed shadow-paper ${msg.role === "User"
+                    ? "bg-[#2347D9] text-white rounded-tr-sm"
+                    : "bg-white border border-[#E4E1D8] text-[#141824] rounded-tl-sm"
                   }`}
               >
                 {msg.image && (
                   <img
                     src={msg.image}
                     alt="attachment"
-                    className="max-w-full sm:max-w-xs rounded-xl mb-3 border border-white/10"
+                    className="max-w-full sm:max-w-xs rounded-xl mb-3 border border-black/10"
                   />
                 )}
-                <div className="prose prose-invert prose-sm max-w-none">
+                <div className={`prose prose-sm max-w-none ${msg.role === "User" ? "prose-invert" : ""}`}>
                   <ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.content}</ReactMarkdown>
                 </div>
               </div>
 
               {msg.role === "AI" && msg.sources && <Sources sources={msg.sources} />}
               {msg.role === "AI" && msg.content && (idx < messages.length - 1 || !loading) && (
-                <div className="flex flex-wrap items-center gap-x-4 text-xs text-neutral-400">
-                  {msg.model && <span className="break-all">{msg.model}</span>}
+                <div className="flex flex-wrap items-center gap-x-4 text-xs text-[#5A6275]">
+                  {msg.model && <span className="break-all font-mono">{msg.model}</span>}
                   <AnswerActions text={msg.content + (msg.sources?.length
                     ? "\n\nSources\n" + msg.sources.map(s => `[S${s.number}] ${s.sourceName} · Passage ${s.chunkIndex + 1}`).join("\n")
                     : "")} />
                   {voice.canSpeak && !voice.speaking && !voice.listening && (
-                    <button className="flex items-center gap-1.5 py-2 hover:text-white" onClick={() => voice.speak(msg.content)}>
+                    <button className="flex items-center gap-1.5 py-1.5 hover:text-[#141824] transition-colors" onClick={() => voice.speak(msg.content)}>
                       <Volume2 size={14} />Listen
                     </button>
                   )}
                   {idx === messages.length - 1 && previous?.role === "User" && !previous.image && !question && (
-                    <button onClick={() => editQuestion(previous.content)} className="flex items-center gap-1.5 py-2 hover:text-white">
+                    <button onClick={() => editQuestion(previous.content)} className="flex items-center gap-1.5 py-1.5 hover:text-[#141824] transition-colors">
                       Edit question
                     </button>
                   )}
                   {idx === messages.length - 1 && previous?.role === "User" && !previous.image && !question && !hasAttachment && (
-                    <button onClick={() => handleAsk(previous.content)} className="flex items-center gap-1.5 py-2 hover:text-white">
+                    <button onClick={() => handleAsk(previous.content)} className="flex items-center gap-1.5 py-1.5 hover:text-[#141824] transition-colors">
                       <RefreshCw size={14} />Ask again
                     </button>
                   )}
@@ -337,7 +337,7 @@ function ChatSession() {
 
             {/* User avatar */}
             {msg.role === "User" && (
-              <div className="w-8 h-8 rounded-full bg-[#E5A93C] flex items-center justify-center text-[#0A0B0E] text-xs font-bold shrink-0 mt-0.5">
+              <div className="w-8 h-8 rounded-full bg-[#141824] flex items-center justify-center text-white text-xs font-bold shrink-0 mt-0.5">
                 {avatarLetter}
               </div>
             )}
@@ -347,19 +347,19 @@ function ChatSession() {
         {/* Typing indicator */}
         {loading && messages.at(-1)?.role !== "AI" && (
           <div className="flex gap-3 justify-start">
-            <div className="w-8 h-8 rounded-full bg-[#2EC4B6]/15 border border-[#2EC4B6]/40 flex items-center justify-center text-[#2EC4B6] text-xs font-bold shrink-0">
+            <div className="w-8 h-8 rounded-full bg-[#EEF2FF] border border-[#2347D9]/25 flex items-center justify-center text-[#2347D9] text-xs font-mono font-bold shrink-0">
               AI
             </div>
-            <div className="bg-[#13151B] border border-white/[0.08] rounded-2xl rounded-tl-sm px-4 py-3 flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 bg-[#2EC4B6] rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
-              <span className="w-1.5 h-1.5 bg-[#2EC4B6] rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
-              <span className="w-1.5 h-1.5 bg-[#2EC4B6] rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
+            <div className="bg-white border border-[#E4E1D8] rounded-2xl rounded-tl-sm px-4 py-3 flex items-center gap-1.5 shadow-paper">
+              <span className="w-1.5 h-1.5 bg-[#2347D9] rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
+              <span className="w-1.5 h-1.5 bg-[#2347D9] rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
+              <span className="w-1.5 h-1.5 bg-[#2347D9] rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
             </div>
           </div>
         )}
 
           {error && (
-            <div className="mx-1 my-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
+            <div className="mx-1 my-4 p-3 rounded-xl bg-[#FEF1EE] border border-[#E85D3F]/30 text-[#D14B2E] text-sm">
               {error}
             </div>
           )}
@@ -370,13 +370,13 @@ function ChatSession() {
       {uploadStatus && (
         <div className={`mx-1 mb-2 px-4 py-2 rounded-xl text-sm flex items-center gap-2 transition-all ${
           uploadStatus.startsWith("✓")
-            ? "bg-[#2EC4B6]/10 border border-[#2EC4B6]/25 text-[#2EC4B6]"
+            ? "bg-[#ECFDF5] border border-[#0F766E]/25 text-[#0F766E]"
             : uploadStatus.startsWith("✕")
-              ? "bg-[#DC4C4C]/10 border border-[#DC4C4C]/25 text-[#FCA5A5]"
-              : "bg-[#E5A93C]/10 border border-[#E5A93C]/25 text-[#E5A93C]"
+              ? "bg-[#FEF1EE] border border-[#E85D3F]/30 text-[#D14B2E]"
+              : "bg-[#EEF2FF] border border-[#2347D9]/25 text-[#2347D9]"
         }`}>
           {!uploadStatus.startsWith("✓") && !uploadStatus.startsWith("✕") && (
-            <div className="w-3.5 h-3.5 border-2 border-[#E5A93C]/30 border-t-[#E5A93C] rounded-full animate-spin shrink-0" />
+            <div className="w-3.5 h-3.5 border-2 border-[#2347D9]/30 border-t-[#2347D9] rounded-full animate-spin shrink-0" />
           )}
           {uploadStatus}
         </div>
@@ -387,29 +387,29 @@ function ChatSession() {
         <div className="flex gap-2 mb-2 flex-wrap px-1">
           {image && imagePreviewUrl && (
             <div className="relative group">
-              <img src={imagePreviewUrl} className="w-14 h-14 object-cover rounded-xl border border-neutral-700" />
+              <img src={imagePreviewUrl} className="w-14 h-14 object-cover rounded-xl border border-[#E4E1D8]" />
               <button
                 onClick={() => setImageFile(null)}
-                className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-neutral-900 border border-neutral-600 rounded-full flex items-center justify-center text-neutral-400 hover:text-red-400 text-xs"
+                className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-white border border-[#E4E1D8] rounded-full flex items-center justify-center text-[#5A6275] hover:text-[#E85D3F] text-xs shadow-sm"
               >✕</button>
             </div>
           )}
           {pdfFile && (
-            <div className="flex items-center gap-2 bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2">
-              <svg className="w-4 h-4 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+            <div className="flex items-center gap-2 bg-white border border-[#E4E1D8] rounded-xl px-3 py-2 shadow-sm">
+              <svg className="w-4 h-4 text-[#2347D9]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
               </svg>
-              <span className="text-xs text-neutral-300 max-w-[120px] truncate">{pdfFile.name}</span>
-              <button onClick={() => setPdfFile(null)} className="text-neutral-500 hover:text-red-400 text-xs">✕</button>
+              <span className="text-xs text-[#141824] font-medium max-w-[120px] truncate">{pdfFile.name}</span>
+              <button onClick={() => setPdfFile(null)} className="text-[#5A6275] hover:text-[#E85D3F] text-xs">✕</button>
             </div>
           )}
           {noteFile && (
-            <div className="flex items-center gap-2 bg-neutral-800 border border-neutral-700 rounded-xl px-3 py-2">
-              <svg className="w-4 h-4 text-yellow-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+            <div className="flex items-center gap-2 bg-white border border-[#E4E1D8] rounded-xl px-3 py-2 shadow-sm">
+              <svg className="w-4 h-4 text-[#0F766E]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25" />
               </svg>
-              <span className="text-xs text-neutral-300 max-w-[120px] truncate">{noteFile.name}</span>
-              <button onClick={() => setNoteFile(null)} className="text-neutral-500 hover:text-red-400 text-xs">✕</button>
+              <span className="text-xs text-[#141824] font-medium max-w-[120px] truncate">{noteFile.name}</span>
+              <button onClick={() => setNoteFile(null)} className="text-[#5A6275] hover:text-[#E85D3F] text-xs">✕</button>
             </div>
           )}
         </div>
@@ -419,28 +419,28 @@ function ChatSession() {
         <div className="mb-3"><DocumentActions onChoose={(_, prompt) => editQuestion(prompt)} /></div>
       )}
 
-      <div className="flex items-center justify-between gap-2 py-2 text-sm text-neutral-300">
+      <div className="flex items-center justify-between gap-2 py-2 text-sm text-[#5A6275]">
         {models.length ? (
           <select aria-label="Chat model" value={model} disabled={loading || voice.listening}
             onChange={e => setModel(e.target.value)}
-            className="min-w-0 max-w-[52%] rounded-lg border border-neutral-700 bg-neutral-900 px-2 py-2">
+            className="min-w-0 max-w-[52%] rounded-lg border border-[#E4E1D8] bg-white text-[#141824] px-2.5 py-1.5 text-xs font-mono shadow-sm">
             {models.map(name => <option key={name} value={name}>{name}</option>)}
           </select>
-        ) : <span className="text-xs text-neutral-400">Default model</span>}
+        ) : <span className="text-xs font-mono text-[#5A6275]">Default model</span>}
         {voice.speaking ? (
-          <button onClick={voice.stop} className="flex items-center gap-2 py-2 text-blue-300"><Square size={14} />Stop audio</button>
+          <button onClick={voice.stop} className="flex items-center gap-2 py-1.5 text-[#2347D9] font-medium"><Square size={14} />Stop audio</button>
         ) : (
           <button aria-pressed={voiceMode} disabled={loading} onClick={() => {
             voice.stop();
             setVoiceMode(!voiceMode);
-          }} className="flex items-center gap-2 py-2 aria-pressed:text-blue-300">
+          }} className="flex items-center gap-2 py-1.5 hover:text-[#141824] aria-pressed:text-[#2347D9] font-medium transition-colors">
             <Mic size={16} />{voiceMode ? "Exit voice" : "Voice mode"}
           </button>
         )}
       </div>
       {voiceMode && !voice.speaking && (
-        <div className="mb-2 flex items-center justify-between gap-3 rounded-xl bg-blue-950/50 p-3">
-          <p className="text-xs leading-5 text-blue-100" role="status">
+        <div className="mb-2 flex items-center justify-between gap-3 rounded-xl bg-[#EEF2FF] border border-[#2347D9]/20 p-3">
+          <p className="text-xs leading-5 text-[#141824]" role="status">
             {!voice.canListen ? "Speech input unavailable in this browser. Type your question."
               : voice.listening ? "Listening… Pause to send."
               : question ? "Send or clear your draft to talk."
@@ -449,23 +449,23 @@ function ChatSession() {
           </p>
           {voice.canListen && (
             <button disabled={!ready || loading || processing || !!question}
-              className="shrink-0 rounded-lg px-3 py-2 bg-blue-600 text-white text-sm disabled:opacity-50"
+              className="shrink-0 rounded-lg px-3 py-2 bg-[#2347D9] text-white text-sm font-medium disabled:opacity-50"
               onClick={() => voice.listening ? voice.stop() : voice.listen(text => void handleAsk(text))}>
               {voice.listening ? "Cancel" : "Talk"}
             </button>
           )}
         </div>
       )}
-      {voice.notice && <p className="text-sm text-amber-300 mb-2" role="alert">{voice.notice}</p>}
+      {voice.notice && <p className="text-sm text-[#E85D3F] mb-2" role="alert">{voice.notice}</p>}
       {/* Input bar */}
-      <div className="border border-white/[0.1] bg-[#13151B] rounded-2xl p-3 flex items-end gap-3 focus-within:border-[#E5A93C]/50 transition-colors">
+      <div className="border border-[#E4E1D8] bg-white rounded-2xl p-3 flex items-end gap-3 shadow-paper-lg focus-within:border-[#2347D9] focus-within:ring-2 focus-within:ring-[#2347D9]/15 transition-all">
 
         {/* Attach button */}
         <div className="relative shrink-0">
           <button
             aria-label="Attach file" disabled={!ready || loading || processing || voice.listening}
             onClick={() => setShowAttachMenu(!showAttachMenu)}
-            className="w-9 h-9 rounded-xl bg-neutral-800 hover:bg-neutral-700 flex items-center justify-center text-neutral-400 hover:text-neutral-200 transition"
+            className="w-9 h-9 rounded-xl bg-[#EFECE4] hover:bg-[#E4E1D8] flex items-center justify-center text-[#141824] transition"
           >
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -478,8 +478,8 @@ function ChatSession() {
           )}
 
           {showAttachMenu && (
-            <div className="absolute bottom-12 left-0 bg-neutral-800 border border-neutral-700 rounded-xl shadow-xl w-56 overflow-hidden z-50">
-              <div className="p-3 border-b border-neutral-700"><OcrMode value={ocrMode} onChange={setOcrMode} /></div>
+            <div className="absolute bottom-12 left-0 bg-white border border-[#E4E1D8] rounded-xl shadow-paper-lg w-56 overflow-hidden z-50">
+              <div className="p-3 border-b border-[#E4E1D8]"><OcrMode value={ocrMode} onChange={setOcrMode} /></div>
               {[
                 { id: "imageInput", emoji: "🖼", label: "Upload Image" },
                 { id: "pdfInput", emoji: "📄", label: "Upload PDF" },
@@ -491,7 +491,7 @@ function ChatSession() {
                     document.getElementById(id)?.click();
                     setShowAttachMenu(false);
                   }}
-                  className="flex items-center gap-3 w-full text-left px-4 py-2.5 text-sm text-neutral-300 hover:bg-neutral-700 transition"
+                  className="flex items-center gap-3 w-full text-left px-4 py-2.5 text-sm text-[#141824] hover:bg-[#F7F6F2] transition"
                 >
                   <span>{emoji}</span> {label}
                 </button>
@@ -518,14 +518,14 @@ function ChatSession() {
           }}
           placeholder="Ask anything… (Shift+Enter for new line)"
           aria-label="Question" disabled={loading || !ready || voice.listening}
-          className="min-w-0 flex-1 bg-transparent text-sm text-neutral-200 placeholder-neutral-600 resize-none focus:outline-none min-h-[36px] max-h-[120px] py-1.5 leading-relaxed"
+          className="min-w-0 flex-1 bg-transparent text-sm text-[#141824] placeholder-[#5A6275]/65 resize-none focus:outline-none min-h-[36px] max-h-[120px] py-1.5 leading-relaxed"
         />
 
         {/* Send / Stop */}
         {loading ? (
           <button
             aria-label="Stop response" onClick={handleStop}
-            className="shrink-0 w-9 h-9 rounded-xl bg-red-600 hover:bg-red-700 flex items-center justify-center transition"
+            className="shrink-0 w-9 h-9 rounded-xl bg-[#E85D3F] hover:bg-[#D14B2E] flex items-center justify-center transition shadow-sm"
           >
             <svg className="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 24 24">
               <rect x="6" y="6" width="12" height="12" rx="1" />
@@ -535,7 +535,7 @@ function ChatSession() {
           <button
             aria-label="Send question" onClick={() => handleAsk()}
             disabled={!ready || processing || voice.listening || !question.trim()}
-            className="shrink-0 w-9 h-9 rounded-xl bg-[#E5A93C] hover:bg-[#F0BA52] text-[#0A0B0E] disabled:opacity-40 flex items-center justify-center transition"
+            className="shrink-0 w-9 h-9 rounded-xl bg-[#2347D9] hover:bg-[#1B38B3] text-white disabled:opacity-40 flex items-center justify-center transition shadow-sm"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" />

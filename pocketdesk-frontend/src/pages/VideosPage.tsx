@@ -33,35 +33,35 @@ export default function VideosPage() {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <button 
+        <button
           onClick={() => navigate("/home")}
-          className="flex items-center gap-2 text-neutral-500 hover:text-white transition-colors mb-4 group"
+          className="flex items-center gap-2 text-[#5A6275] hover:text-[#141824] transition-colors mb-4 group"
         >
           <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform" />
           <span className="text-sm font-medium">Back to Home</span>
         </button>
 
-        <h1 className="text-xl font-bold text-white">Videos</h1>
+        <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-[#141824]">Videos</h1>
       </div>
 
       {/* Tab switcher */}
-      <div className="flex gap-1 border-b border-neutral-700">
+      <div className="flex gap-1 border-b border-[#E4E1D8]">
         <button
           onClick={() => setTab("youtube")}
-          className={`px-5 py-2 text-sm transition ${
+          className={`px-5 py-2.5 text-sm font-medium transition ${
             tab === "youtube"
-              ? "border-b-2 border-blue-500 text-blue-400"
-              : "text-neutral-400 hover:text-neutral-200"
+              ? "border-b-2 border-[#2347D9] text-[#2347D9] font-semibold"
+              : "text-[#5A6275] hover:text-[#141824]"
           }`}
         >
           YouTube + Notes
         </button>
         <button
           onClick={() => setTab("uploaded")}
-          className={`px-5 py-2 text-sm transition ${
+          className={`px-5 py-2.5 text-sm font-medium transition ${
             tab === "uploaded"
-              ? "border-b-2 border-blue-500 text-blue-400"
-              : "text-neutral-400 hover:text-neutral-200"
+              ? "border-b-2 border-[#2347D9] text-[#2347D9] font-semibold"
+              : "text-[#5A6275] hover:text-[#141824]"
           }`}
         >
           Uploaded Videos
@@ -157,11 +157,11 @@ function YouTubeTab() {
           onKeyDown={(e) => {
             if (e.key === "Enter") handleLoad();
           }}
-          className="flex-1 bg-neutral-800 border border-neutral-700 px-4 py-2 text-sm text-neutral-200 focus:outline-none focus:border-blue-500 rounded"
+          className="flex-1 bg-white border border-[#E4E1D8] px-4 py-2.5 text-sm text-[#141824] placeholder-[#5A6275]/60 focus:outline-none focus:border-[#2347D9] focus:ring-2 focus:ring-[#2347D9]/15 rounded-xl shadow-sm"
         />
         <button
           onClick={handleLoad}
-          className="bg-blue-600 hover:bg-blue-700 text-white text-sm px-5 py-2 transition rounded"
+          className="bg-[#2347D9] hover:bg-[#1B38B3] text-white text-sm font-semibold px-5 py-2.5 transition rounded-xl shadow-sm"
         >
           Load
         </button>
@@ -169,9 +169,9 @@ function YouTubeTab() {
 
       {/* Player + Notepad */}
       {videoId ? (
-        <div className="flex gap-4 h-[520px]">
+        <div className="flex flex-col lg:flex-row gap-4 lg:h-[520px]">
           {/* Left: YouTube Player */}
-          <div className="flex-[6] bg-black rounded overflow-hidden">
+          <div className="flex-[6] bg-black rounded-2xl overflow-hidden shadow-paper min-h-[260px]">
             <iframe
               key={videoId}
               src={`https://www.youtube.com/embed/${videoId}`}
@@ -182,12 +182,12 @@ function YouTubeTab() {
           </div>
 
           {/* Right: Notepad */}
-          <div className="flex-[4] flex flex-col border border-neutral-700 bg-neutral-900 rounded overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-2 border-b border-neutral-700">
-              <span className="text-xs text-neutral-400 font-medium uppercase tracking-wide">
+          <div className="flex-[4] flex flex-col border border-[#E4E1D8] bg-white rounded-2xl overflow-hidden shadow-paper min-h-[260px]">
+            <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#E4E1D8] bg-[#F7F6F2]/70">
+              <span className="text-xs text-[#5A6275] font-mono font-medium">
                 Video Notes
               </span>
-              <span className="text-xs text-neutral-500">
+              <span className="text-xs font-mono text-[#5A6275]">
                 {saving
                   ? "Saving..."
                   : saveStatus === "saved"
@@ -202,12 +202,12 @@ function YouTubeTab() {
               value={noteContent}
               onChange={(e) => handleNoteChange(e.target.value)}
               placeholder="Take notes while watching... notes auto-save and will be here next time you open this video."
-              className="flex-1 bg-transparent px-4 py-3 text-sm text-neutral-200 resize-none focus:outline-none placeholder-neutral-600"
+              className="flex-1 bg-transparent px-4 py-3 text-sm text-[#141824] resize-none focus:outline-none placeholder-[#5A6275]/60 leading-relaxed"
             />
           </div>
         </div>
       ) : (
-        <div className="h-64 border border-dashed border-neutral-700 rounded flex items-center justify-center text-neutral-500 text-sm">
+        <div className="h-64 bg-white border border-dashed border-[#E4E1D8] rounded-2xl flex items-center justify-center text-[#5A6275] text-sm">
           Paste a YouTube URL above and press Load
         </div>
       )}
@@ -284,8 +284,8 @@ function UploadedTab() {
   return (
     <div className="space-y-6">
       {/* Upload Zone */}
-      <div className="border border-neutral-700 bg-neutral-900 p-6 space-y-3 rounded">
-        <p className="text-sm text-neutral-400">
+      <div className="border border-[#E4E1D8] bg-white p-6 space-y-3 rounded-2xl shadow-paper">
+        <p className="text-sm text-[#5A6275]">
           Upload a video — audio will be extracted and transcribed using Whisper,
           then added to your AI knowledge base.
         </p>
@@ -296,13 +296,13 @@ function UploadedTab() {
             accept="video/mp4,video/quicktime,video/webm"
             disabled={uploading}
             onChange={(e) => setFile(e.target.files?.[0] || null)}
-            className="text-sm text-neutral-300 file:mr-3 file:bg-blue-600 file:text-white file:px-3 file:py-1 file:border-0 file:text-sm file:cursor-pointer file:rounded"
+            className="text-sm text-[#5A6275] file:mr-3 file:bg-[#EFECE4] file:text-[#141824] file:font-medium file:px-3.5 file:py-1.5 file:border file:border-[#E4E1D8] file:text-sm file:cursor-pointer file:rounded-lg"
           />
 
           {file && !uploading && (
             <button
               onClick={handleUpload}
-              className="bg-blue-600 hover:bg-blue-700 text-white text-sm px-5 py-2 transition rounded"
+              className="bg-[#2347D9] hover:bg-[#1B38B3] text-white text-sm font-semibold px-5 py-2 transition rounded-xl shadow-sm"
             >
               Upload & Transcribe
             </button>
@@ -311,7 +311,7 @@ function UploadedTab() {
           {file && !uploading && (
             <button
               onClick={() => setFile(null)}
-              className="text-neutral-500 text-sm hover:text-neutral-300"
+              className="text-[#5A6275] text-sm hover:text-[#141824]"
             >
               Cancel
             </button>
@@ -320,12 +320,12 @@ function UploadedTab() {
 
         {progress && (
           <p
-            className={`text-sm ${
+            className={`text-sm font-medium ${
               progress.startsWith("Done")
-                ? "text-green-400"
+                ? "text-[#0F766E]"
                 : progress.includes("failed")
-                ? "text-red-400"
-                : "text-yellow-400"
+                ? "text-[#E85D3F]"
+                : "text-[#2347D9]"
             }`}
           >
             {progress}
@@ -335,35 +335,35 @@ function UploadedTab() {
 
       {/* Video List */}
       {videos.length === 0 ? (
-        <p className="text-sm text-neutral-500">No videos uploaded yet.</p>
+        <p className="text-sm text-[#5A6275]">No videos uploaded yet.</p>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           {videos.map((v) => (
             <div
               key={v._id}
-              className="flex items-center justify-between border border-neutral-700 bg-neutral-900 px-4 py-3 rounded"
+              className="flex items-center justify-between border border-[#E4E1D8] bg-white px-4 py-3 rounded-xl shadow-paper"
             >
               <div>
-                <p className="text-sm text-neutral-200">{v.fileName}</p>
-                <p className="text-xs text-neutral-500 mt-0.5">
+                <p className="text-sm font-medium text-[#141824]">{v.fileName}</p>
+                <p className="text-xs font-mono text-[#5A6275] mt-0.5">
                   {new Date(v.createdAt).toLocaleDateString()}
                 </p>
               </div>
               <div className="flex items-center gap-2">
                 {confirmingDelete === v._id ? (
-                  <div className="flex items-center gap-1.5 animate-in fade-in slide-in-from-right-1 duration-200">
+                  <div className="flex items-center gap-1.5">
                     <button
                       onClick={() => {
                         handleDelete(v._id);
                         setConfirmingDelete(null);
                       }}
-                      className="px-2 py-1 text-[10px] bg-red-600 hover:bg-red-700 text-white rounded transition-colors font-semibold"
+                      className="px-2.5 py-1 text-[11px] bg-[#E85D3F] hover:bg-[#D14B2E] text-white rounded-md transition-colors font-semibold"
                     >
                       Confirm
                     </button>
                     <button
                       onClick={() => setConfirmingDelete(null)}
-                      className="p-1 hover:bg-neutral-800 text-neutral-400 rounded transition-colors"
+                      className="p-1 hover:bg-[#EFECE4] text-[#5A6275] rounded-md transition-colors"
                     >
                       <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
@@ -373,7 +373,7 @@ function UploadedTab() {
                 ) : (
                   <button
                     onClick={() => setConfirmingDelete(v._id)}
-                    className="text-red-400 text-xs hover:text-red-600 transition p-2 rounded-lg hover:bg-neutral-800"
+                    className="text-[#E85D3F] text-xs font-medium hover:text-[#D14B2E] transition p-2 rounded-lg hover:bg-[#FEF1EE]"
                     title="Delete Video"
                   >
                     Delete

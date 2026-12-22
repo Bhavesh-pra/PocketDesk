@@ -1,5 +1,7 @@
 import React, { useContext, useState, useRef, useEffect, useCallback } from "react";
+import { Moon, Sun } from "lucide-react";
 import { AuthContext } from "../context/auth";
+import { useTheme } from "../context/ThemeContext";
 import { useNavigate } from "react-router-dom";
 import API from "../services/api";
 import BrandLogo from "../components/BrandLogo";
@@ -47,29 +49,29 @@ const typeIcons: Record<string, React.ReactNode> = {
 };
 
 const typeColors: Record<string, string> = {
-  pdf: "text-[#E5A93C]",
-  image: "text-[#2EC4B6]",
-  album: "text-[#2EC4B6]",
-  video: "text-[#DC4C4C]",
-  todo: "text-emerald-400",
-  chat: "text-[#F0BA52]",
+  pdf: "text-[#2347D9]",
+  image: "text-[#0F766E]",
+  album: "text-[#0F766E]",
+  video: "text-[#E85D3F]",
+  todo: "text-[#141824]",
+  chat: "text-[#2347D9]",
 };
 
 const typeBadgeColors: Record<string, string> = {
-  pdf: "bg-[#E5A93C]/15 text-[#E5A93C]",
-  image: "bg-[#2EC4B6]/15 text-[#2EC4B6]",
-  album: "bg-[#2EC4B6]/15 text-[#2EC4B6]",
-  video: "bg-[#DC4C4C]/15 text-[#FCA5A5]",
-  todo: "bg-emerald-500/15 text-emerald-400",
-  chat: "bg-white/10 text-[#F4F4F5]",
+  pdf: "bg-[#EEF2FF] text-[#2347D9]",
+  image: "bg-[#ECFDF5] text-[#0F766E]",
+  album: "bg-[#ECFDF5] text-[#0F766E]",
+  video: "bg-[#FEF1EE] text-[#E85D3F]",
+  todo: "bg-[#F4FBE0] text-[#141824]",
+  chat: "bg-[#EFECE4] text-[#141824]",
 };
 
 export default function TopBar({ onToggleMobile }: { onToggleMobile?: () => void }) {
   const context = useContext(AuthContext);
+  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
-  // Search state
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -79,7 +81,6 @@ export default function TopBar({ onToggleMobile }: { onToggleMobile?: () => void
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const searchVersion = useRef(0);
-  // Debounced search
   const doSearch = useCallback(async (q: string, semantic = false) => {
     const version = ++searchVersion.current;
     if (!q.trim()) {
@@ -114,7 +115,6 @@ export default function TopBar({ onToggleMobile }: { onToggleMobile?: () => void
     navigate(result.path);
   };
 
-  // Close search dropdown on outside click
   useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
@@ -125,7 +125,6 @@ export default function TopBar({ onToggleMobile }: { onToggleMobile?: () => void
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  // Keyboard shortcut: Ctrl+K to focus search
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "k") {
@@ -145,10 +144,7 @@ export default function TopBar({ onToggleMobile }: { onToggleMobile?: () => void
   if (!context) return null;
 
   const { logout, email } = context;
-
-  // First letter of email for avatar, uppercase
   const avatarLetter = email ? email[0].toUpperCase() : "?";
-  // Full email display — truncate only if very long
   const displayEmail = email ?? "User";
 
   const handleLogout = async () => {
@@ -157,33 +153,32 @@ export default function TopBar({ onToggleMobile }: { onToggleMobile?: () => void
   };
 
   return (
-    <div className="h-14 bg-[#0A0B0E]/80 backdrop-blur-xl border-b border-white/[0.08] flex items-center justify-between px-4 sm:px-6 shrink-0">
-
+    <div className="h-14 bg-[#F7F6F2]/85 backdrop-blur-md border-b border-[#E4E1D8] flex items-center justify-between px-4 sm:px-6 shrink-0 z-30">
       {/* Left — Logo + Hamburger */}
       <div className="flex items-center gap-3">
-        {/* Hamburger */}
-        <button 
-          className="md:hidden p-1.5 -ml-1 text-[#9CA3AF] hover:text-[#F4F4F5] rounded-lg hover:bg-[#1B1E26] transition"
+        <button
+          className="md:hidden p-1.5 -ml-1 text-[#5A6275] hover:text-[#141824] rounded-lg hover:bg-[#EFECE4] transition"
           onClick={onToggleMobile}
+          aria-label="Open menu"
         >
           <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
           </svg>
         </button>
 
-        {/* Brand Logo */}
         <BrandLogo to="/home" size="sm" showWordmarkOnMobile={false} />
       </div>
 
       {/* Center — Search bar */}
       <div ref={searchRef} className="relative flex-1 max-w-md mx-4">
-        <div className={`flex items-center gap-2 bg-[#13151B] border rounded-xl px-3 py-1.5 transition-all duration-200 ${
-          searchOpen && searchQuery
-            ? "border-[#E5A93C]/70 ring-1 ring-[#E5A93C]/30"
-            : "border-white/[0.08] hover:border-white/[0.16]"
-        }`}>
-          {/* Search icon */}
-          <svg className="w-4 h-4 text-neutral-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        <div
+          className={`flex items-center gap-2 bg-white border rounded-xl px-3 py-1.5 transition-all duration-200 shadow-sm ${
+            searchOpen && searchQuery
+              ? "border-[#2347D9] ring-2 ring-[#2347D9]/15"
+              : "border-[#E4E1D8] hover:border-[#141824]/25"
+          }`}
+        >
+          <svg className="w-4 h-4 text-[#5A6275] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
           </svg>
 
@@ -191,7 +186,7 @@ export default function TopBar({ onToggleMobile }: { onToggleMobile?: () => void
             ref={inputRef}
             id="global-search-input"
             type="text"
-            placeholder="Search names or press Enter for meaning"
+            placeholder="Search desk or press Enter for meaning"
             maxLength={128}
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.nativeEvent.isComposing) {
@@ -202,20 +197,24 @@ export default function TopBar({ onToggleMobile }: { onToggleMobile?: () => void
             }}
             value={searchQuery}
             onChange={(e) => handleSearchChange(e.target.value)}
-            onFocus={() => { if (searchQuery) setSearchOpen(true); }}
-            className="bg-transparent text-sm text-neutral-200 placeholder-neutral-500 outline-none w-full"
+            onFocus={() => {
+              if (searchQuery) setSearchOpen(true);
+            }}
+            className="bg-transparent text-sm text-[#141824] placeholder-[#5A6275]/70 outline-none w-full"
           />
 
-          {/* Loading spinner */}
           {searching && (
-            <div className="w-4 h-4 border-2 border-white/15 border-t-[#E5A93C] rounded-full animate-spin shrink-0" />
+            <div className="w-4 h-4 border-2 border-[#E4E1D8] border-t-[#2347D9] rounded-full animate-spin shrink-0" />
           )}
 
-          {/* Clear button */}
           {searchQuery && !searching && (
             <button
-              onClick={() => { setSearchQuery(""); setSearchResults([]); setSearchOpen(false); }}
-              className="text-neutral-500 hover:text-neutral-300 transition shrink-0"
+              onClick={() => {
+                setSearchQuery("");
+                setSearchResults([]);
+                setSearchOpen(false);
+              }}
+              className="text-[#5A6275] hover:text-[#141824] transition shrink-0"
             >
               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -223,9 +222,8 @@ export default function TopBar({ onToggleMobile }: { onToggleMobile?: () => void
             </button>
           )}
 
-          {/* Shortcut hint */}
           {!searchQuery && (
-            <kbd className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] text-neutral-500 bg-neutral-700/60 border border-neutral-600/50 rounded font-mono shrink-0">
+            <kbd className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] text-[#5A6275] bg-[#EFECE4] border border-[#E4E1D8] rounded-md font-mono shrink-0">
               Ctrl K
             </kbd>
           )}
@@ -233,24 +231,24 @@ export default function TopBar({ onToggleMobile }: { onToggleMobile?: () => void
 
         {/* Search Results Dropdown */}
         {searchOpen && searchQuery && (
-          <div className="absolute top-full left-0 right-0 mt-2 bg-[#13151B] border border-white/[0.1] rounded-xl shadow-2xl shadow-black/70 overflow-hidden z-50">
+          <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-[#E4E1D8] rounded-xl shadow-paper-lg overflow-hidden z-50">
             {searching && searchResults.length === 0 ? (
               <div className="px-4 py-6 text-center">
-                <div className="w-5 h-5 border-2 border-white/15 border-t-[#E5A93C] rounded-full animate-spin mx-auto mb-2" />
-                <p className="text-xs text-[#9CA3AF]">Searching…</p>
+                <div className="w-5 h-5 border-2 border-[#E4E1D8] border-t-[#2347D9] rounded-full animate-spin mx-auto mb-2" />
+                <p className="text-xs text-[#5A6275]">Searching…</p>
               </div>
             ) : searchResults.length === 0 ? (
               <div className="px-4 py-6 text-center">
-                <svg className="w-8 h-8 mx-auto mb-2 text-neutral-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                <svg className="w-8 h-8 mx-auto mb-2 text-[#5A6275]/50" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
                 </svg>
-                <p className="text-sm text-neutral-400">No results found</p>
-                <p className="text-xs text-neutral-600 mt-0.5">Try a different search term</p>
+                <p className="text-sm text-[#141824] font-medium">No results found</p>
+                <p className="text-xs text-[#5A6275] mt-0.5">Try a different search term</p>
               </div>
             ) : (
               <div className="max-h-80 overflow-y-auto">
-                <div className="px-3 py-2 border-b border-neutral-700/60">
-                  <p className="text-[10px] text-neutral-500 uppercase tracking-widest font-medium">
+                <div className="px-3 py-2 border-b border-[#E4E1D8] bg-[#F7F6F2]/60">
+                  <p className="text-[11px] font-mono text-[#5A6275]">
                     {searchResults.length} result{searchResults.length !== 1 ? "s" : ""}
                   </p>
                 </div>
@@ -258,30 +256,28 @@ export default function TopBar({ onToggleMobile }: { onToggleMobile?: () => void
                   <button
                     key={`${result.type}-${result.id}-${i}`}
                     onClick={() => handleResultClick(result)}
-                    className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-neutral-700/50 transition-colors text-left group"
+                    className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-[#F7F6F2] transition-colors text-left group"
                   >
-                    {/* Type icon */}
-                    <div className={`shrink-0 ${typeColors[result.type] || "text-neutral-400"}`}>
+                    <div className={`shrink-0 ${typeColors[result.type] || "text-[#5A6275]"}`}>
                       {typeIcons[result.type] || null}
                     </div>
 
-                    {/* Content */}
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm text-neutral-200 truncate group-hover:text-white transition-colors">
+                      <p className="text-sm text-[#141824] font-medium truncate group-hover:text-[#2347D9] transition-colors">
                         {result.title}
                       </p>
-                      <p className="text-[11px] text-neutral-500 truncate">
-                        {result.subtitle}
-                      </p>
+                      <p className="text-[11px] text-[#5A6275] truncate">{result.subtitle}</p>
                     </div>
 
-                    {/* Type badge */}
-                    <span className={`shrink-0 px-2 py-0.5 rounded text-[10px] font-medium uppercase tracking-wide ${typeBadgeColors[result.type] || "bg-neutral-700 text-neutral-400"}`}>
+                    <span
+                      className={`shrink-0 px-2 py-0.5 rounded-md text-[10px] font-mono font-medium ${
+                        typeBadgeColors[result.type] || "bg-[#EFECE4] text-[#5A6275]"
+                      }`}
+                    >
                       {result.type}
                     </span>
 
-                    {/* Arrow */}
-                    <svg className="w-3.5 h-3.5 text-neutral-600 group-hover:text-neutral-400 transition-colors shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <svg className="w-3.5 h-3.5 text-[#5A6275]/50 group-hover:text-[#2347D9] transition-colors shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
                     </svg>
                   </button>
@@ -292,44 +288,52 @@ export default function TopBar({ onToggleMobile }: { onToggleMobile?: () => void
         )}
       </div>
 
-      {/* Right — User info */}
-      <div className="relative">
+      {/* Right — Theme toggle & User info */}
+      <div className="flex items-center gap-2">
         <button
-          onClick={() => setDropdownOpen((prev) => !prev)}
-          className="flex items-center gap-3 px-3 py-1.5 rounded-lg hover:bg-neutral-800 transition group"
+          type="button"
+          onClick={toggleTheme}
+          aria-label={theme === "dark" ? "Switch to Vellum light mode" : "Switch to Midnight Drafting Table dark mode"}
+          title={theme === "dark" ? "Daylight Vellum" : "Midnight Drafting Table"}
+          className="p-2 rounded-xl border border-[#E4E1D8] bg-white text-[#5A6275] hover:text-[#141824] hover:border-[#141824]/25 transition-colors shadow-sm"
         >
-          {/* Avatar */}
-          <div className="w-8 h-8 rounded-full bg-[#E5A93C] flex items-center justify-center text-[#0A0B0E] text-xs font-bold shrink-0">
+          {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+        </button>
+
+        <div className="relative">
+          <button
+            onClick={() => setDropdownOpen((prev) => !prev)}
+            className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl hover:bg-[#EFECE4]/80 transition group"
+          >
+          <div className="w-8 h-8 rounded-full bg-[#2347D9] flex items-center justify-center text-white text-xs font-bold shrink-0 shadow-sm">
             {avatarLetter}
           </div>
 
-          {/* Email */}
-          <span className="text-sm text-neutral-300 group-hover:text-white transition max-w-[180px] truncate hidden sm:block">
+          <span className="text-sm text-[#141824] font-medium max-w-[180px] truncate hidden sm:block">
             {displayEmail}
           </span>
 
-          {/* Chevron */}
           <svg
-            className={`w-3.5 h-3.5 text-neutral-500 transition-transform ${dropdownOpen ? "rotate-180" : ""}`}
-            fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}
+            className={`w-3.5 h-3.5 text-[#5A6275] transition-transform ${dropdownOpen ? "rotate-180" : ""}`}
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2}
           >
             <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
           </svg>
         </button>
 
-        {/* Dropdown */}
         {dropdownOpen && (
-          <div className="absolute right-0 top-full mt-2 w-52 bg-[#13151B] border border-white/[0.1] rounded-xl shadow-xl shadow-black/60 py-1 z-50">
-            {/* Email row */}
-            <div className="px-4 py-2.5 border-b border-white/[0.08]">
-              <p className="text-xs text-[#9CA3AF] mb-0.5">Signed in as</p>
-              <p className="text-sm text-[#F4F4F5] font-medium truncate">{displayEmail}</p>
+          <div className="absolute right-0 top-full mt-2 w-56 bg-white border border-[#E4E1D8] rounded-xl shadow-paper-lg py-1 z-50">
+            <div className="px-4 py-2.5 border-b border-[#E4E1D8]">
+              <p className="text-xs text-[#5A6275] mb-0.5">Signed in as</p>
+              <p className="text-sm text-[#141824] font-medium truncate">{displayEmail}</p>
             </div>
 
-            {/* Logout */}
             <button
               onClick={handleLogout}
-              className="w-full text-left px-4 py-2.5 text-sm text-[#FCA5A5] hover:bg-[#1B1E26] transition flex items-center gap-2"
+              className="w-full text-left px-4 py-2.5 text-sm text-[#E85D3F] hover:bg-[#FEF1EE] transition flex items-center gap-2 font-medium"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
@@ -340,13 +344,10 @@ export default function TopBar({ onToggleMobile }: { onToggleMobile?: () => void
         )}
       </div>
 
-      {/* Close dropdown on outside click */}
-      {dropdownOpen && (
-        <div
-          className="fixed inset-0 z-40"
-          onClick={() => setDropdownOpen(false)}
-        />
-      )}
+        {dropdownOpen && (
+          <div className="fixed inset-0 z-40" onClick={() => setDropdownOpen(false)} />
+        )}
+      </div>
     </div>
   );
 }

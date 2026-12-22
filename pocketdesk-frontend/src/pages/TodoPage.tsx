@@ -139,46 +139,46 @@ export default function TodoPage() {
   const { overdue, today, upcoming } = groupTodos();
 
   return (
-    <div className="space-y-8 text-neutral-100">
+    <div className="space-y-8 text-[#141824]">
 
       {/* Header */}
       <div>
-        <button 
+        <button
           onClick={() => navigate("/home")}
-          className="flex items-center gap-2 text-neutral-500 hover:text-white transition-colors mb-4 group"
+          className="flex items-center gap-2 text-[#5A6275] hover:text-[#141824] transition-colors mb-4 group"
         >
           <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform" />
           <span className="text-sm font-medium">Back to Home</span>
         </button>
 
-        <h1 className="text-2xl font-bold text-white">To-Do List</h1>
+        <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-[#141824]">To-Do List</h1>
       </div>
 
       {/* ADD TASK */}
-      <div className="bg-neutral-900 border border-neutral-700 p-6 space-y-4">
+      <div className="bg-white border border-[#E4E1D8] rounded-2xl p-6 space-y-4 shadow-paper">
 
         <input
           type="text"
           placeholder="What do you want to do?"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          className="w-full bg-neutral-800 border border-neutral-700 px-4 py-2 text-sm"
+          className="w-full bg-[#F7F6F2] border border-[#E4E1D8] rounded-xl px-4 py-2.5 text-sm text-[#141824] placeholder-[#5A6275]/60 focus:bg-white focus:border-[#2347D9] focus:outline-none transition"
         />
 
-        <div className="flex gap-4">
+        <div className="flex flex-wrap gap-3">
 
           <input
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="flex-1 bg-neutral-800 border border-neutral-700 px-4 py-2 text-sm"
+            className="flex-1 min-w-[140px] bg-[#F7F6F2] border border-[#E4E1D8] rounded-xl px-4 py-2 text-sm text-[#141824] focus:bg-white focus:border-[#2347D9] focus:outline-none"
           />
 
           <input
             type="time"
             value={timeInput}
             onChange={(e) => setTimeInput(e.target.value)}
-            className="flex-1 bg-neutral-800 border border-neutral-700 px-4 py-2 text-sm"
+            className="flex-1 min-w-[120px] bg-[#F7F6F2] border border-[#E4E1D8] rounded-xl px-4 py-2 text-sm text-[#141824] focus:bg-white focus:border-[#2347D9] focus:outline-none"
           />
 
           <select
@@ -186,7 +186,7 @@ export default function TodoPage() {
             onChange={(e) =>
               setPriority(e.target.value as "low" | "medium" | "high")
             }
-            className="bg-neutral-800 border border-neutral-700 px-4 py-2 text-sm"
+            className="bg-[#F7F6F2] border border-[#E4E1D8] rounded-xl px-4 py-2 text-sm text-[#141824] focus:bg-white focus:border-[#2347D9] focus:outline-none"
           >
             <option value="low">Low</option>
             <option value="medium">Medium</option>
@@ -198,10 +198,10 @@ export default function TodoPage() {
         <button
           onClick={createTodo}
           disabled={!text.trim() || !date || !timeInput}
-          className={`px-6 py-2 text-sm ${
+          className={`px-6 py-2.5 rounded-xl text-sm font-semibold transition shadow-sm ${
             !text.trim() || !date || !timeInput
-              ? "bg-neutral-700"
-              : "bg-blue-600 hover:bg-blue-700"
+              ? "bg-[#EFECE4] text-[#5A6275] cursor-not-allowed"
+              : "bg-[#2347D9] hover:bg-[#1B38B3] text-white"
           }`}
         >
           Add Task
@@ -210,12 +210,12 @@ export default function TodoPage() {
       </div>
 
       {/* LIST */}
-      <div className="space-y-4">
+      <div className="space-y-6">
 
         {overdue.length > 0 && (
           <Section
-            title="🔥 Overdue"
-            color="text-red-400"
+            title="Overdue"
+            color="text-[#E85D3F]"
             todos={overdue}
             {...{ toggleTodo, deleteTodo, now, confirmingDelete, setConfirmingDelete }}
           />
@@ -223,8 +223,8 @@ export default function TodoPage() {
 
         {today.length > 0 && (
           <Section
-            title="📅 Today"
-            color="text-blue-400"
+            title="Today"
+            color="text-[#2347D9]"
             todos={today}
             {...{ toggleTodo, deleteTodo, now, confirmingDelete, setConfirmingDelete }}
           />
@@ -232,8 +232,8 @@ export default function TodoPage() {
 
         {upcoming.length > 0 && (
           <Section
-            title="⏳ Upcoming"
-            color="text-neutral-300"
+            title="Upcoming"
+            color="text-[#141824]"
             todos={upcoming}
             {...{ toggleTodo, deleteTodo, now, confirmingDelete, setConfirmingDelete }}
           />
@@ -241,8 +241,8 @@ export default function TodoPage() {
 
         {todos.some((t) => t.completed) && (
           <Section
-            title="✅ Completed"
-            color="text-green-400"
+            title="Completed"
+            color="text-[#0F766E]"
             todos={todos.filter((t) => t.completed)}
             {...{ toggleTodo, deleteTodo, now, confirmingDelete, setConfirmingDelete }}
           />
@@ -324,49 +324,49 @@ function TodoItem({
   const isVeryUrgent = !todo.completed && diff < 30 * 60 * 1000;
 
   return (
-    <div className="flex justify-between bg-neutral-900 border border-neutral-700 px-4 py-3 hover:border-neutral-500 transition">
+    <div className="flex justify-between items-center bg-white border border-[#E4E1D8] rounded-xl px-4 py-3.5 hover:border-[#2347D9]/40 transition shadow-paper">
 
-      <div className="flex gap-4">
+      <div className="flex items-start gap-3.5">
 
         <input
           type="checkbox"
           checked={todo.completed}
           onChange={() => toggleTodo(todo._id)}
-          className="w-4 h-4 accent-blue-600"
+          className="w-4 h-4 mt-1 accent-[#2347D9] rounded"
         />
 
         <div>
 
           {/* PRIORITY */}
-          <div className="text-xs font-medium">
-            {todo.priority === "high" && <span className="text-red-400">● High</span>}
-            {todo.priority === "medium" && <span className="text-yellow-400">● Medium</span>}
-            {todo.priority === "low" && <span className="text-gray-400">● Low</span>}
+          <div className="text-xs font-mono font-medium mb-0.5">
+            {todo.priority === "high" && <span className="text-[#E85D3F]">● High</span>}
+            {todo.priority === "medium" && <span className="text-[#2347D9]">● Medium</span>}
+            {todo.priority === "low" && <span className="text-[#5A6275]">● Low</span>}
           </div>
 
           <div
-            className={`text-sm ${
+            className={`text-sm font-medium ${
               todo.completed
-                ? "line-through text-neutral-500 opacity-60"
+                ? "line-through text-[#5A6275] opacity-60"
                 : isUrgent
-                ? "text-red-400"
-                : "text-neutral-200"
+                ? "text-[#E85D3F]"
+                : "text-[#141824]"
             }`}
           >
             {todo.text}
           </div>
 
-          <div className="text-xs text-neutral-400 flex gap-2">
+          <div className="text-xs font-mono text-[#5A6275] flex flex-wrap gap-2 mt-0.5">
             <span>{taskDate.toLocaleString()}</span>
 
             {!todo.completed && (
               <span
                 className={
                   timeText === "Overdue"
-                    ? "text-red-500"
+                    ? "text-[#E85D3F] font-semibold"
                     : isVeryUrgent
-                    ? "text-red-400 font-semibold"
-                    : "text-yellow-400"
+                    ? "text-[#E85D3F] font-semibold"
+                    : "text-[#2347D9]"
                 }
               >
                 • {timeText}
@@ -379,19 +379,19 @@ function TodoItem({
 
       <div className="flex items-center gap-2">
         {confirmingDelete === todo._id ? (
-          <div className="flex items-center gap-1.5 animate-in fade-in slide-in-from-right-1 duration-200">
+          <div className="flex items-center gap-1.5">
             <button
               onClick={() => {
                 deleteTodo(todo._id);
                 setConfirmingDelete(null);
               }}
-              className="px-2 py-1 text-[10px] bg-red-600 hover:bg-red-700 text-white rounded transition-colors font-semibold"
+              className="px-2.5 py-1 text-[11px] bg-[#E85D3F] hover:bg-[#D14B2E] text-white rounded-md transition-colors font-semibold"
             >
               Confirm
             </button>
             <button
               onClick={() => setConfirmingDelete(null)}
-              className="p-1 hover:bg-neutral-800 text-neutral-400 rounded transition-colors"
+              className="p-1 hover:bg-[#EFECE4] text-[#5A6275] rounded-md transition-colors"
             >
               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
@@ -401,7 +401,7 @@ function TodoItem({
         ) : (
           <button
             onClick={() => setConfirmingDelete(todo._id)}
-            className="text-neutral-500 hover:text-red-500 p-2 rounded-lg hover:bg-neutral-800 transition-colors flex items-center justify-center group/del"
+            className="text-[#5A6275] hover:text-[#E85D3F] p-2 rounded-lg hover:bg-[#FEF1EE] transition-colors flex items-center justify-center group/del"
             title="Delete Task"
           >
             <Trash2 size={14} className="group-hover/del:scale-110 transition-transform" />
